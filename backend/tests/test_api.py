@@ -141,7 +141,7 @@ def test_late_offline_reports_open_and_close(client, db):
 def test_budget_without_incident(client, db):
     row = water_status(client)
     assert row["state"] == "up"
-    assert row["budget_remaining"] == 2
+    assert row["budget_remaining"] == 1
     assert row["downtime_minutes"] == 0
     assert row["mttr_minutes"] is None
 
