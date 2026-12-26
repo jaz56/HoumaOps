@@ -1,5 +1,5 @@
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal, get_args
 from uuid import UUID
 
@@ -24,7 +24,7 @@ pool = ConnectionPool(os.environ["DATABASE_URL"], open=True, timeout=2,
 
 
 def check_time(at):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if not now - timedelta(hours=24) <= at <= now + timedelta(minutes=2):
         raise ValueError("must be at most 24 h old and 2 minutes in the future")
     return min(at, now)  # a phone clock slightly ahead counts as now
