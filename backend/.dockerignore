@@ -1,0 +1,8 @@
+# tests/ is not listed: the `test` stage needs it. The final stage copies only app/.
+.env
+.venv/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+.dockerignore
+Dockerfile
