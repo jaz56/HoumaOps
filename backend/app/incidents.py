@@ -1,5 +1,4 @@
-# Find a 30-minute window (event time) with enough different "down" reporters. Reports from
-# before the end of the last incident are ignored, so they cannot reopen it.
+# Find a 30-minute window (event time) with enough different "down" reporters.
 OPEN = """
 INSERT INTO incidents (houma, service, started_at)
 SELECT houma, service, min(r.at)
@@ -7,7 +6,7 @@ FROM reports last JOIN reports r USING (houma, service)
 WHERE houma = %(houma)s AND service = %(service)s AND NOT last.up AND NOT r.up
     AND last.at >= %(at)s AND r.at BETWEEN last.at - interval '30 minutes' AND last.at
     AND r.at > (SELECT coalesce(max(ended_at), '-infinity') FROM incidents
-                WHERE houma = %(houma)s AND service = %(service)s)
+                WHERE houma = %(houma)s AND service = %(service)s)  -- older ones cannot reopen it
 GROUP BY houma, service, last.id
 HAVING count(DISTINCT r.reporter) >= %(quorum)s
 ORDER BY min(r.at) LIMIT 1
@@ -23,6 +22,7 @@ WHERE houma = %(houma)s AND service = %(service)s AND ended_at IS NULL
 RETURNING ended_at"""
 
 STATUS = """
+SELECT *, greatest(0, 1 - downtime_minutes / 432) AS budget_remaining FROM (  -- 432 = 30 days / 100
 SELECT houma, service,
     CASE WHEN bool_or(ended_at IS NULL AND id IS NOT NULL) THEN 'down' ELSE 'up' END AS state,
     coalesce(sum(extract(epoch FROM greatest(interval '0', coalesce(ended_at, now())
@@ -31,4 +31,4 @@ SELECT houma, service,
     (avg(extract(epoch FROM ended_at - started_at)) / 60)::float AS mttr_minutes
 FROM unnest(%s::text[]) AS houma CROSS JOIN unnest(%s::text[]) AS service
 LEFT JOIN incidents USING (houma, service)  -- keeps those without any incident
-GROUP BY houma, service ORDER BY houma, service"""
+GROUP BY houma, service) AS totals ORDER BY houma, service"""

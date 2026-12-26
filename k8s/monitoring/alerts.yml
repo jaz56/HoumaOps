@@ -1,0 +1,24 @@
+# `max by`: every API replica reports the same value for a houma.
+groups:
+  - name: houmas
+    rules:
+      - alert: HoumaIncidentOpen
+        expr: max by (houma, service) (houma_incident_open) == 1
+        annotations:
+          summary: "{{ $labels.service }} is down in {{ $labels.houma }}"
+
+      - alert: HoumaBudgetLow
+        expr: max by (houma, service) (houma_error_budget_remaining_ratio) < 0.25
+        annotations:
+          summary: "{{ $labels.houma }} {{ $labels.service }}: {{ $value | humanizePercentage }} of the error budget left"
+
+  - name: houmaops
+    rules:
+      # Our own SLO: 99% of requests without a 5xx. Without traffic there is no ratio, so no alert.
+      - alert: ApiErrorRatioHigh
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(http_requests_total[5m])) > 0.01
+        for: 1m
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of API requests fail"

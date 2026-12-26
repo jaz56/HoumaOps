@@ -12,7 +12,9 @@ FROM build AS test
 COPY requirements-dev.txt .
 RUN pip install --no-cache-dir -r requirements-dev.txt
 COPY . .
-CMD ["python", "-m", "pytest"]
+# Real trace ids in the tests, sent nowhere.
+ENV OTEL_TRACES_EXPORTER=none OTEL_METRICS_EXPORTER=none OTEL_LOGS_EXPORTER=none
+CMD ["opentelemetry-instrument", "python", "-m", "pytest"]
 
 # Last stage, so the default one: the image we run and publish.
 FROM python:3.14.11-slim-trixie
@@ -27,5 +29,17 @@ EXPOSE 8000
 # The slim image has no curl. Kubernetes ignores this and uses its own probes.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+# Only traces go through OpenTelemetry: metrics are scraped, and logs go to stdout.
+# The address of Jaeger is given at run time (OTEL_EXPORTER_OTLP_ENDPOINT).
+ENV OTEL_SERVICE_NAME=houmaops-api \
+    OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
+    OTEL_METRICS_EXPORTER=none \
+    OTEL_LOGS_EXPORTER=none \
+    OTEL_PYTHON_FASTAPI_EXCLUDED_URLS=/health$ \
+    OTEL_PYTHON_ASGI_EXCLUDE_SPANS=send,receive
 # A list, not a string: uvicorn is process 1 and receives the stop signal.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# opentelemetry-instrument sets up tracing, then replaces itself with uvicorn.
+# --no-access-log: the app writes its own JSON line for each request.
+# --no-proxy-headers: X-Forwarded-For is ignored, so no resident IP reaches the traces.
+CMD ["opentelemetry-instrument", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", \
+     "--no-access-log", "--no-proxy-headers"]
