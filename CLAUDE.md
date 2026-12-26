@@ -44,7 +44,9 @@ Individual student DevOps project. I must be able to explain every line orally.
   el-menzah. Services: water, power, internet. Any other value returns 422.
   (This also keeps Prometheus label cardinality bounded.)
 - A report = houma, service, up (true/false), reporter (random UUID made by the
-  browser), at (event time: not in the future, at most 24 h old).
+  browser), at (event time: at most 24 h old, and at most 2 minutes in the future).
+  A future "at" within those 2 minutes is phone clock skew: it is clamped to the
+  server's now. Beyond that, 422.
 - An incident OPENS when QUORUM different reporters (env, default 3) say "down"
   within 30 minutes. It starts at the earliest of those reports.
 - It CLOSES when 2 different reporters say "up" after it started.
