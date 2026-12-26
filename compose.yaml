@@ -4,6 +4,8 @@ services:
     environment:
       DATABASE_URL: postgresql://houmaops:${POSTGRES_PASSWORD:?copy .env.example to .env}@db:5432/houmaops?connect_timeout=2
       QUORUM: ${QUORUM:-3}
+      # Not in depends_on: the API must work without Jaeger.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports:
       - 127.0.0.1:8000:8000 # reachable from this computer only
     depends_on:
@@ -27,6 +29,38 @@ services:
       interval: 2s
       timeout: 5s
       retries: 15
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    volumes:
+      - ./k8s/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./k8s/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - 127.0.0.1:9090:9090
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    environment:
+      # Read-only for everyone and no account at all, so no password to protect.
+      # Dashboards are changed in the files, never in the browser.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./k8s/monitoring/grafana/datasources.yml:/etc/grafana/provisioning/datasources/houmaops.yml:ro
+      - ./k8s/monitoring/grafana/dashboards.yml:/etc/grafana/provisioning/dashboards/houmaops.yml:ro
+      - ./k8s/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - 127.0.0.1:3000:3000
+
+  # Traces are kept in memory: they are lost when it restarts.
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - 127.0.0.1:16686:16686 # web page only: the API sends traces inside the network
 
   # `make test` only. The tests TRUNCATE their tables, so they get their own database.
   test:
@@ -57,3 +91,4 @@ services:
 
 volumes:
   db-data:
+  prometheus-data:

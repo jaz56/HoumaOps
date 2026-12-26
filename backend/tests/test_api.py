@@ -1,9 +1,11 @@
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
+from uuid import uuid1, uuid4
 
 import pytest
+from prometheus_client import REGISTRY
 from psycopg_pool import ConnectionPool
 
 
@@ -182,6 +184,7 @@ def test_open_incident_counts_until_now(client, db):
     ("houma", "carthage"),
     ("service", "gas"),
     ("reporter", "not-a-uuid"),
+    ("reporter", str(uuid1())),  # version 1 contains the MAC address of the device
     ("at", "2026-01-01T10:00:00"),  # no timezone
 ])
 def test_invalid_field_gives_422(client, db, field, value):
@@ -228,3 +231,89 @@ def test_database_down_gives_503_quickly(client, monkeypatch):
             assert request().status_code == 503
             assert time.monotonic() - start < 3
         assert client.get("/health").status_code == 200
+
+
+# Metrics, logs and traces
+
+def requests_total(method, route, status):
+    labels = {"method": method, "route": route, "status": str(status)}
+    return REGISTRY.get_sample_value("http_requests_total", labels) or 0
+
+
+def test_requests_are_counted_by_route_template(client, db):
+    before = requests_total("GET", "/incidents", 200)
+    client.get("/incidents", params={"houma": "ariana"})
+    assert requests_total("GET", "/incidents", 200) == before + 1
+    assert "houma=ariana" not in client.get("/metrics").text
+
+
+def test_unknown_urls_and_methods_share_one_label(client):
+    before = requests_total("other", "unmatched", 404)
+    client.request("HACK1", "/wp-admin")
+    client.request("HACK2", "/.git/config")
+    assert requests_total("other", "unmatched", 404) == before + 2
+    text = client.get("/metrics").text
+    assert "HACK" not in text
+    assert "wp-admin" not in text
+
+
+def test_health_and_metrics_are_not_counted_or_logged(client, db, capsys):
+    client.get("/health")
+    client.get("/metrics")
+    text = client.get("/metrics").text
+    assert 'route="/health"' not in text
+    assert 'route="/metrics"' not in text
+    assert capsys.readouterr().out == ""
+
+
+def test_houma_gauges_match_status(client, db):
+    add_incident(db, ago(216), None)
+    client.get("/metrics")
+    water = {"houma": "charguia", "service": "water"}
+    power = {"houma": "charguia", "service": "power"}
+    budget = "houma_error_budget_remaining_ratio"
+    assert REGISTRY.get_sample_value(budget, water) == pytest.approx(0.5, abs=0.001)
+    assert REGISTRY.get_sample_value(budget, power) == 1
+    assert REGISTRY.get_sample_value("houma_incident_open", water) == 1
+    assert REGISTRY.get_sample_value("houma_incident_open", power) == 0
+
+
+def test_metrics_without_database_keep_http_metrics(client, db, monkeypatch):
+    from app import main
+
+    client.get("/status")
+    assert "houma_incident_open{" in client.get("/metrics").text
+    with ConnectionPool("host=127.0.0.1 port=1", open=False, timeout=0.1) as dead_pool:
+        monkeypatch.setattr(main, "pool", dead_pool)
+        response = client.get("/metrics")
+    assert response.status_code == 200
+    assert 'http_requests_total{method="GET",route="/status",status="200"}' in response.text
+    assert "houma_incident_open{" not in response.text  # no value rather than an old one
+    assert "houma_error_budget_remaining_ratio{" not in response.text
+
+
+def test_log_line_and_header_carry_the_trace_id(client, db, capsys):
+    trace_id = "4bf92f3577b34da6a3ce929d0e0e4736"  # sent by the caller, as a proxy would
+    response = client.get("/status", headers={"traceparent": f"00-{trace_id}-00f067aa0ba902b7-01"})
+    assert response.headers["X-Trace-Id"] == trace_id
+    [line] = capsys.readouterr().out.splitlines()
+    log = json.loads(line)
+    assert set(log) == {"time", "level", "method", "route", "status", "duration_ms", "trace_id"}
+    assert datetime.fromisoformat(log["time"]).tzinfo is not None
+    assert (log["level"], log["method"], log["route"], log["status"]) == (
+        "info", "GET", "/status", 200)
+    assert log["duration_ms"] > 0
+    assert log["trace_id"] == trace_id
+
+
+def test_a_crash_is_counted_and_logged_as_500(client, monkeypatch, capsys):
+    from app import main
+
+    before = requests_total("GET", "/status", 500)
+    monkeypatch.setattr(main, "pool", None)
+    with pytest.raises(AttributeError):  # the test client raises what a real client gets as a 500
+        client.get("/status")
+    assert requests_total("GET", "/status", 500) == before + 1
+    log = json.loads(capsys.readouterr().out)
+    assert (log["level"], log["status"]) == ("error", 500)
+    assert int(log["trace_id"], 16) != 0

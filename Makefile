@@ -1,6 +1,8 @@
 .PHONY: up down test seed logs
 
-# Start everything and wait until it is healthy: http://localhost:8000/docs
+# Start everything and wait until it is healthy.
+# API: http://localhost:8000/docs   Grafana: http://localhost:3000
+# Prometheus: http://localhost:9090  Jaeger: http://localhost:16686
 up: .env
 	docker compose up -d --build --wait
 
