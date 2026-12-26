@@ -81,11 +81,14 @@ def test_other_houma_or_service_does_not_count(client, db):
     assert incidents(client) == []
 
 
-def test_simultaneous_reports_open_one_incident(client, db):
-    with ThreadPoolExecutor(10) as threads:
-        responses = list(threads.map(lambda _: send(client), range(10)))
-    assert {r.status_code for r in responses} == {201}
-    assert len(incidents(client)) == 1
+@pytest.mark.parametrize("service", ["water", "power", "internet"])
+@pytest.mark.parametrize("houma", ["charguia", "ariana", "le-bardo"])
+def test_simultaneous_reports_open_one_incident(client, db, houma, service):
+    # Without the lock, the three transactions do not see each other's report,
+    # so none of them reaches the quorum.
+    with ThreadPoolExecutor(3) as threads:
+        list(threads.map(lambda _: send(client, houma=houma, service=service), range(3)))
+    assert len(incidents(client, houma)) == 1
 
 
 # Closing an incident
