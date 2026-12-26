@@ -1,0 +1,59 @@
+services:
+  api:
+    build: backend
+    environment:
+      DATABASE_URL: postgresql://houmaops:${POSTGRES_PASSWORD:?copy .env.example to .env}@db:5432/houmaops?connect_timeout=2
+      QUORUM: ${QUORUM:-3}
+    ports:
+      - 127.0.0.1:8000:8000 # reachable from this computer only
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: houmaops
+      POSTGRES_DB: houmaops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+    volumes:
+      - db-data:/var/lib/postgresql # PostgreSQL 18 path, older versions used .../data
+      # Runs only when the volume is empty.
+      - ./backend/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      # Over TCP: the temporary server of the first start listens on a socket only,
+      # so the database is not declared healthy before the schema exists.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "houmaops", "-d", "houmaops"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  # `make test` only. The tests TRUNCATE their tables, so they get their own database.
+  test:
+    profiles: [test]
+    build:
+      context: backend
+      target: test
+    environment:
+      TEST_DATABASE_URL: postgresql://houmaops@db-test:5432/houmaops_test
+    depends_on:
+      db-test:
+        condition: service_healthy
+
+  db-test:
+    profiles: [test]
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: houmaops
+      POSTGRES_DB: houmaops_test
+      # No password: no published port, and no data worth protecting.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    tmpfs: /var/lib/postgresql # in memory: fast, and empty at every start
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "houmaops", "-d", "houmaops_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  db-data:

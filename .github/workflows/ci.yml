@@ -74,3 +74,30 @@ jobs:
           lines=$(cat backend/app/*.py | wc -l)
           echo "backend/app/*.py: $lines lines (must stay under 150)"
           [ "$lines" -lt 150 ]
+
+  # Only on main, and only once the three checks have passed.
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lint, test, line-limit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Replaces the default above, for this job only.
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/jaz56/houmaops-api:${{ github.sha }} # GHCR refuses uppercase
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: >-
+          docker build --tag "$IMAGE"
+          --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
+          backend
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }} # temporary, created by GitHub for this job
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - run: docker push "$IMAGE"
