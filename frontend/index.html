@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#8ccbe8" />
+    <title>HoumaOps</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <!-- main.ts fills everything, in French or in Arabic. -->
+    <header>
+      <div>
+        <h1>HoumaOps</h1>
+        <p id="intro"></p>
+      </div>
+      <button id="language" type="button"></button>
+    </header>
+    <p id="demo" class="bar" hidden></p>
+    <div id="sticky">
+      <nav id="strip"></nav>
+      <p id="stale" class="bar" hidden></p>
+      <p id="pending" class="bar" hidden></p>
+      <div id="notice" role="status"></div>
+    </div>
+    <main id="street"></main>
+  </body>
+</html>

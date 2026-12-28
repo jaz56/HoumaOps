@@ -12,6 +12,16 @@ services:
       db:
         condition: service_healthy
 
+  # The app. nginx serves the files and passes /api to the API.
+  web:
+    build: frontend
+    ports:
+      - 127.0.0.1:8080:8080
+    depends_on:
+      api:
+        condition: service_healthy
+        restart: true # nginx looks up the address of the API only when it starts
+
   db:
     image: postgres:18.7-alpine
     environment:

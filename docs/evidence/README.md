@@ -34,3 +34,27 @@ The dashed line is the 1% error limit of our SLO. The browser tabs were cropped 
 
 `alert.png`: `HoumaBudgetLow` is firing because charguia water has no error budget left.
 The alert really fired, but on **fictional demo data**.
+
+## Web app (step 6)
+
+Taken on 28 December 2026 from the containers of `compose.yaml`, in a separate Compose project,
+with an automated Chromium. **Fictional data:** the past outages come from `backend/seed.sql`. The
+open incident in Le Bardo was opened by three test reports. None of these outages happened.
+
+![Six houses on a wide screen](web-wide.png)
+
+`web-wide.png`: 1280x720, no scrolling. Each tank shows the service with the smallest budget left.
+Le Bardo has an open power incident.
+
+![The same page in Arabic](web-arabic.png)
+
+`web-arabic.png`: Tunisian Arabic, right to left, with the detail of Le Bardo open.
+
+![A report and its trace id](web-report.png)
+
+`web-report.png`: phone size, after a report. The trace id shown was found in Jaeger.
+
+![A report made without network](web-offline.png)
+
+`web-offline.png`: page reloaded without network. It shows the last known state with its age, and
+the report waits on the phone.
