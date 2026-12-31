@@ -1,0 +1,113 @@
+# One address for the web app, shared between the replicas.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector:
+    app: api
+  ports:
+    - port: 8000
+---
+# No shared address: this name gives the address of every pod. Prometheus must read
+# each replica separately, because each one counts its own requests.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-pods
+spec:
+  clusterIP: None
+  selector:
+    app: api
+  ports:
+    - port: 8000
+---
+# When a node is emptied for maintenance, one replica must keep running.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: api
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0 # a new pod must be ready before an old one stops
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+        db-client: "true" # allowed by network-policy.yaml
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: houmaops-api # replaced by the overlays
+          envFrom:
+            - configMapRef:
+                name: api
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres
+                  key: POSTGRES_PASSWORD
+            - name: DATABASE_URL # Kubernetes replaces $(POSTGRES_PASSWORD)
+              value: postgresql://houmaops:$(POSTGRES_PASSWORD)@postgres:5432/houmaops?connect_timeout=2
+          ports:
+            - containerPort: 8000
+          # /health does not check the database, on purpose: see CLAUDE.md.
+          startupProbe: # up to 60 s to start, then the other probes start
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 10
+            timeoutSeconds: 5
+          lifecycle:
+            preStop: # keep answering while the Service stops sending requests here
+              sleep:
+                seconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

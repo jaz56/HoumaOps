@@ -1,0 +1,65 @@
+# Creates the tables. Safe to run at every deployment: see schema.sql.
+# A Job cannot be modified, so `make k8s-up` deletes the old one first.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: schema
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app: schema
+        db-client: "true" # allowed by network-policy.yaml
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: psql
+          image: postgres:18.7-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -q -t 2; do sleep 1; done
+              psql -v ON_ERROR_STOP=1 -f /sql/schema.sql
+          # Read by pg_isready and psql.
+          env:
+            - name: PGHOST
+              value: postgres
+            - name: PGUSER
+              value: houmaops
+            - name: PGDATABASE
+              value: houmaops
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres
+                  key: POSTGRES_PASSWORD
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 200m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+      volumes:
+        - name: sql
+          configMap:
+            name: schema

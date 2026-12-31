@@ -63,3 +63,8 @@ report buttons name the service and the houma.
 
 `web-offline.png`: page reloaded without network. It shows the last known state with its age, and
 the report waits on the phone.
+
+## Kubernetes (step 7)
+
+See [kubernetes.md](kubernetes.md): the network policy proof, the rollout without failure, and the
+memory measurements.
