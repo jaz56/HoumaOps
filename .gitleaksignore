@@ -1,0 +1,4 @@
+# False positive: the "secret" is the public commit SHA used as the image tag in the
+# `gh attestation verify` example. The rule sees "api:" followed by a long random-looking value.
+# One finding only: the rule stays active, for README.md too. See docs/evidence/security.md.
+92f4ce4169c99ef1bc32956198116dd0d9d7eb73:README.md:generic-api-key:195
