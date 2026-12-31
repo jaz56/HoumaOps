@@ -1,16 +1,17 @@
 # Stage 1: install the dependencies in a virtual environment.
 FROM python:3.14.11-slim-trixie AS build
-RUN python -m venv /venv
+# No pip in it: the pip of the Python image installs into it from outside.
+RUN python -m venv --without-pip /venv
 ENV PATH="/venv/bin:$PATH"
 WORKDIR /srv
 # Copied alone first: a code change does not reinstall the dependencies.
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip --python /venv install --no-cache-dir -r requirements.txt
 
 # Stage 2: only for `make test`, never published.
 FROM build AS test
 COPY requirements-dev.txt .
-RUN pip install --no-cache-dir -r requirements-dev.txt
+RUN pip --python /venv install --no-cache-dir -r requirements-dev.txt
 COPY . .
 # Real trace ids in the tests, sent nowhere.
 ENV OTEL_TRACES_EXPORTER=none OTEL_METRICS_EXPORTER=none OTEL_LOGS_EXPORTER=none
@@ -22,6 +23,8 @@ CMD ["opentelemetry-instrument", "python", "-m", "pytest", "-p", "no:cacheprovid
 FROM python:3.14.11-slim-trixie
 ENV PATH="/venv/bin:$PATH"
 WORKDIR /srv
+# The running app does not need pip, and pip contains an old setuptools with known flaws.
+RUN pip uninstall --yes --root-user-action ignore pip
 COPY --from=build /venv /venv
 COPY app/ app/
 # Numbers (user:group), so Kubernetes can check that it is not root. The files belong to root:
@@ -37,7 +40,7 @@ ENV OTEL_SERVICE_NAME=houmaops-api \
     OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
     OTEL_METRICS_EXPORTER=none \
     OTEL_LOGS_EXPORTER=none \
-    OTEL_PYTHON_FASTAPI_EXCLUDED_URLS=/health$ \
+    OTEL_PYTHON_FASTAPI_EXCLUDED_URLS='/health$' \
     OTEL_PYTHON_ASGI_EXCLUDE_SPANS=send,receive
 # A list, not a string: uvicorn is process 1 and receives the stop signal.
 # opentelemetry-instrument sets up tracing, then replaces itself with uvicorn.
