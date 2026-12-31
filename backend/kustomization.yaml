@@ -5,3 +5,6 @@ kind: Kustomization
 configMapGenerator:
   - name: schema
     files: [schema.sql]
+    options:
+      annotations:
+        argocd.argoproj.io/sync-wave: "-2" # before the schema Job, which reads it

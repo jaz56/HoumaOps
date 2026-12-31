@@ -42,7 +42,8 @@ The backend is limited to 150 lines, and CI checks it.
 | `backend/` | API, SQL, tests |
 | `frontend/` | web app: French and Tunisian Arabic, works offline |
 | `k8s/` | Kustomize manifests, Prometheus and Grafana configuration |
-| `scripts/`, `security/` | smoke test, ZAP rules |
+| `scripts/`, `security/` | smoke test, deployment script, ZAP rules |
+| `docs/adr/` | decisions and their reasons |
 | `docs/evidence/` | results of real runs |
 
 ## Quick start with Docker Compose
@@ -126,18 +127,32 @@ You also need `kubectl` and `minikube`, and 4 GB of free memory. The cluster has
 `houmaops`, and its own ports, so it can run next to Compose.
 
 ```bash
-make k8s-up     # creates the cluster and deploys everything
+make k8s-up     # creates the cluster, installs Argo CD, which deploys the app
 make k8s-seed   # loads the fictional incidents
 ```
 
 App: http://localhost:8081. Grafana: http://localhost:3001. Prometheus: http://localhost:9091.
 Jaeger: http://localhost:16687.
 
-The first run downloads about 2 GB. If a slow network makes it time out, run it again.
+The first run downloads about 2.3 GB. If a slow network makes it time out, run it again.
 Use the same `.env` each time: the database keeps the password of its first start.
 
-The app images come from GHCR. Their tags, which are commit SHAs, are in
-`k8s/overlays/local/kustomization.yaml`.
+### Deployment with Argo CD
+
+Nobody deploys by hand. After a merge to `main`, CI writes the new image tags to the `deploy` branch.
+Argo CD, in minikube, reads this branch every 2 to 3 minutes and applies it.
+
+Before each deployment, a gate asks Prometheus for our own error ratio over the last hour. Above 1%, the
+new version is refused and the current one keeps running. Argo CD asks again every 2 minutes.
+A PR whose title starts with `[hotfix]` skips the gate. The reasons and the limits are in
+[ADR 0001](docs/adr/0001-error-budget-gate.md).
+
+```bash
+make k8s-status   # what is deployed, and what the gate said
+```
+
+To go back to an older version, revert its PR on `main`. The database password is not in Git, and Argo CD
+is not allowed to manage any Secret or volume.
 
 ```bash
 make k8s-down   # stops the cluster, keeps the data
@@ -174,17 +189,22 @@ flowchart LR
     trivy[trivy<br/>builds both images] --> dast[dast<br/>kind, smoke test, ZAP]
     dast --> publish[publish<br/>main only]
     scans[semgrep, gitleaks] --> publish
+    publish --> deploy[deploy<br/>writes the deploy branch]
+    deploy -.-> gate{Argo CD:<br/>error budget left?}
+    gate -->|yes| minikube[minikube]
 ```
 
 | Job | Fails when |
 |---|---|
-| `lint`, `frontend` | ruff, Biome or the TypeScript types find an error |
+| `lint`, `frontend` | ruff, Biome or the TypeScript types find an error. `lint` also tests `scripts/write-deploy.sh` |
 | `test` | a test fails, against a real PostgreSQL |
 | `line-limit` | the backend has 150 lines or more |
 | `semgrep` | the code has a finding (SAST) |
 | `gitleaks` | a secret is in the git history |
 | `trivy` | an image has a CRITICAL vulnerability that has a fix |
 | `dast` | the app does not work on a temporary kind cluster, or ZAP raises an alert not explained in `security/zap.conf` |
+
+`deploy` is the only job that can write to the repo, and it writes to the `deploy` branch only.
 
 `publish` pushes the images that were scanned and tested, without building them again. It signs where
 each one comes from (provenance) and what it contains (SBOM). To check an image, with a recent `gh`
@@ -208,6 +228,7 @@ make trivy    # the first run downloads a 150 MB database
 
 - [Screenshots](docs/evidence/README.md): logs, traces, dashboards, alert, web app, attestation
 - [Kubernetes](docs/evidence/kubernetes.md): network policy, rollout without failure, memory
+- [GitOps](docs/evidence/gitops.md): the gate accepts, refuses, and lets a hotfix through
 - [Security](docs/evidence/security.md): what the scans found, what was fixed, what is accepted
 
 ## Known limits

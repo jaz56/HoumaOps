@@ -1,11 +1,13 @@
-# minikube with Calico: see `make k8s-up`.
+# minikube with Calico. Deployed by Argo CD from the `deploy` branch, not by hand.
 # No "namespace:" here: the base sets houmaops, and the traefik folder sets traefik.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base
   - traefik
+  - gate.yaml
 # The images published by CI. The tag is the commit SHA on main, never latest.
+# These two tags are only examples: scripts/write-deploy.sh replaces them on `deploy`.
 images:
   - name: houmaops-api
     newName: ghcr.io/jaz56/houmaops-api

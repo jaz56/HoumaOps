@@ -26,6 +26,7 @@ jobs:
       - run: pip install -r backend/requirements-dev.txt
       - run: ruff check .
         working-directory: backend # so ruff knows that `app` is our own package
+      - run: scripts/test-write-deploy.sh
 
   test:
     runs-on: ubuntu-24.04
@@ -236,3 +237,24 @@ jobs:
           sbom-path: sbom-${{ matrix.name }}.spdx.json
           push-to-registry: true
           create-storage-record: false
+
+  # Only on main, once both images are published. Argo CD reads the `deploy` branch.
+  # The only job that can write to the repo. The rules of main refuse a direct push, even from it.
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency: # one at a time
+      group: deploy
+      cancel-in-progress: false
+    permissions:
+      contents: write # push to the deploy branch
+    steps:
+      # Keeps the token (persist-credentials), unlike the other jobs: the script pushes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Write the new version to the deploy branch
+        env:
+          # Untrusted: it contains the PR title. In a variable, the shell never executes it.
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: scripts/write-deploy.sh
