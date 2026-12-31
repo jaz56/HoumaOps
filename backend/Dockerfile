@@ -46,5 +46,6 @@ ENV OTEL_SERVICE_NAME=houmaops-api \
 # opentelemetry-instrument sets up tracing, then replaces itself with uvicorn.
 # --no-access-log: the app writes its own JSON line for each request.
 # --no-proxy-headers: X-Forwarded-For is ignored, so no resident IP reaches the traces.
+# --header: on every answer, errors included. The browser must trust the Content-Type, not guess.
 CMD ["opentelemetry-instrument", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", \
-     "--no-access-log", "--no-proxy-headers"]
+     "--no-access-log", "--no-proxy-headers", "--header", "X-Content-Type-Options:nosniff"]
