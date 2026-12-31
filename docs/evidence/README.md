@@ -68,3 +68,8 @@ the report waits on the phone.
 
 See [kubernetes.md](kubernetes.md): the network policy proof, the rollout without failure, and the
 memory measurements.
+
+## Security (step 8)
+
+See [security.md](security.md): what each scan found, what was fixed and what is accepted. One finding is
+kept with its reports [before](security/trivy-web-before.txt) and [after](security/trivy-web-after.txt).
