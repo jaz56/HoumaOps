@@ -1,6 +1,6 @@
-# kind, for the pipeline of step 8. The images are built from the pull request and
-# loaded into the cluster: they are never downloaded. No Ingress controller here,
-# the tests use `kubectl port-forward`.
+# kind, for the pipeline and `make kind-up`. The images are built from the pull request
+# and loaded into the cluster: they are never downloaded. No Ingress controller here,
+# the tests use node ports.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: houmaops
@@ -11,3 +11,14 @@ images:
     newTag: ci
   - name: houmaops-web
     newTag: ci
+patches:
+  # The smoke test goes through the web app, like a resident.
+  - target: {kind: Service, name: ^web$}
+    patch: |
+      - {op: add, path: /spec/type, value: NodePort}
+      - {op: add, path: /spec/ports/0/nodePort, value: 30080}
+  # ZAP attacks the API directly. This port is reachable only in kind's Docker network.
+  - target: {kind: Service, name: ^api$}
+    patch: |
+      - {op: add, path: /spec/type, value: NodePort}
+      - {op: add, path: /spec/ports/0/nodePort, value: 30800}

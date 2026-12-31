@@ -1,0 +1,15 @@
+Trivy gate output from CI: https://github.com/jaz56/HoumaOps/actions/runs/52947855408 (job trivy)
+The JSON report of the same run lists 0 vulnerabilities of any severity.
+
+
+Report Summary
+
+┌───────────────────────────────────────────┬────────┬─────────────────┐
+│                  Target                   │  Type  │ Vulnerabilities │
+├───────────────────────────────────────────┼────────┼─────────────────┤
+│ /reports/houmaops-web.tar (alpine 3.24.4) │ alpine │        0        │
+└───────────────────────────────────────────┴────────┴─────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+

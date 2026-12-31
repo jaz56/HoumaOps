@@ -1,3 +1,15 @@
+# An Ingress can only use a Service of its own namespace. This one has no pods: it is
+# another name for the web Service of houmaops.
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: ExternalName
+  externalName: web.houmaops.svc.cluster.local
+  ports:
+    - port: 8080
+---
 # The rule: every request goes to the web app, whose nginx passes /api to the API.
 # No ingressClassName: Traefik would need rights on the whole cluster to read the classes,
 # and it is the only controller here.
