@@ -1,44 +1,15 @@
+Trivy gate output from CI: https://github.com/jaz56/HoumaOps/actions/runs/52947855408 (job trivy)
+The JSON report of the same run lists 0 vulnerabilities of any severity.
 
-/reports/houmaops-web.tar (alpine 3.24.4)
-=========================================
-Total: 9 (HIGH: 9, CRITICAL: 0)
 
-┌───────────────┬─────────────────┬──────────┬────────┬───────────────────┬───────────────┬───────────────────────────────────────────────────────────┐
-│    Library    │  Vulnerability  │ Severity │ Status │ Installed Version │ Fixed Version │                           Title                           │
-├───────────────┼─────────────────┼──────────┼────────┼───────────────────┼───────────────┼───────────────────────────────────────────────────────────┤
-│ busybox       │ CVE-2026-124747 │ HIGH     │ fixed  │ 1.37.0-r31        │ 1.37.0-r35    │ busybox: Heap buffer overflow in wget FTP resume when the │
-│               │                 │          │        │                   │               │ resume offset...                                          │
-│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-124747               │
-│               ├─────────────────┤          │        │                   ├───────────────┼───────────────────────────────────────────────────────────┤
-│               │ CVE-2026-140044 │          │        │                   │ 1.37.0-r32    │ busybox: BusyBox: Information disclosure via unconfigured │
-│               │                 │          │        │                   │               │ HTTP daemon document root                                 │
-│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140044               │
-│               ├─────────────────┤          │        │                   ├───────────────┼───────────────────────────────────────────────────────────┤
-│               │ CVE-2026-38754  │          │        │                   │ 1.37.0-r33    │ busybox: Busybox: Denial of Service via heap overflow in  │
-│               │                 │          │        │                   │               │ ifsbreakup() function                                     │
-│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-38754                │
-├───────────────┼─────────────────┤          │        │                   ├───────────────┼───────────────────────────────────────────────────────────┤
-│ busybox-binsh │ CVE-2026-124747 │          │        │                   │ 1.37.0-r35    │ busybox: Heap buffer overflow in wget FTP resume when the │
-│               │                 │          │        │                   │               │ resume offset...                                          │
-│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-124747               │
-│               ├─────────────────┤          │        │                   ├───────────────┼───────────────────────────────────────────────────────────┤
-│               │ CVE-2026-140044 │          │        │                   │ 1.37.0-r32    │ busybox: BusyBox: Information disclosure via unconfigured │
-│               │                 │          │        │                   │               │ HTTP daemon document root                                 │
-│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140044               │
-│               ├─────────────────┤          │        │                   ├───────────────┼───────────────────────────────────────────────────────────┤
-│               │ CVE-2026-38754  │          │        │                   │ 1.37.0-r33    │ busybox: Busybox: Denial of Service via heap overflow in  │
-│               │                 │          │        │                   │               │ ifsbreakup() function                                     │
-│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-38754                │
-├───────────────┼─────────────────┤          │        │                   ├───────────────┼───────────────────────────────────────────────────────────┤
-│ ssl_client    │ CVE-2026-124747 │          │        │                   │ 1.37.0-r35    │ busybox: Heap buffer overflow in wget FTP resume when the │
-│               │                 │          │        │                   │               │ resume offset...                                          │
-│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-124747               │
-│               ├─────────────────┤          │        │                   ├───────────────┼───────────────────────────────────────────────────────────┤
-│               │ CVE-2026-140044 │          │        │                   │ 1.37.0-r32    │ busybox: BusyBox: Information disclosure via unconfigured │
-│               │                 │          │        │                   │               │ HTTP daemon document root                                 │
-│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140044               │
-│               ├─────────────────┤          │        │                   ├───────────────┼───────────────────────────────────────────────────────────┤
-│               │ CVE-2026-38754  │          │        │                   │ 1.37.0-r33    │ busybox: Busybox: Denial of Service via heap overflow in  │
-│               │                 │          │        │                   │               │ ifsbreakup() function                                     │
-│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-38754                │
-└───────────────┴─────────────────┴──────────┴────────┴───────────────────┴───────────────┴───────────────────────────────────────────────────────────┘
+Report Summary
+
+┌───────────────────────────────────────────┬────────┬─────────────────┐
+│                  Target                   │  Type  │ Vulnerabilities │
+├───────────────────────────────────────────┼────────┼─────────────────┤
+│ /reports/houmaops-web.tar (alpine 3.24.4) │ alpine │        0        │
+└───────────────────────────────────────────┴────────┴─────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
