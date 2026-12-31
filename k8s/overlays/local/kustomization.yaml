@@ -11,7 +11,7 @@ resources:
 images:
   - name: houmaops-api
     newName: ghcr.io/jaz56/houmaops-api
-    newTag: dab049adc5827c48e04c512ba7840ec97d2d0bc3
+    newTag: 45eac86c2cfd164fcc8ad69152c4748db84d364b
   - name: houmaops-web
     newName: ghcr.io/jaz56/houmaops-web
-    newTag: dab049adc5827c48e04c512ba7840ec97d2d0bc3
+    newTag: 45eac86c2cfd164fcc8ad69152c4748db84d364b
