@@ -44,7 +44,7 @@ The backend is limited to 150 lines, and CI checks it.
 | `backend/` | API, SQL, tests |
 | `frontend/` | web app: French and Tunisian Arabic, works offline |
 | `k8s/` | Kustomize manifests, Prometheus and Grafana configuration |
-| `scripts/`, `security/` | smoke test, deployment script, outage on purpose, ZAP rules |
+| `scripts/`, `security/` | smoke test, deployment script, outage on purpose, live demo, ZAP rules |
 | `load/` | k6 load test |
 | `docs/adr/` | decisions and their reasons |
 | `docs/evidence/` | results of real runs |
@@ -80,7 +80,9 @@ make down    # stops everything, keeps the data
 
 ## API examples
 
-With Compose running. In Kubernetes, the API is at `http://localhost:8081/api`.
+With Compose running. The web app passes on only what the page needs: `/api/reports`, `/api/status` and
+`/api/incidents`. So in Kubernetes these three are at `http://localhost:8081/api`, and the rest (documentation,
+health, metrics) is not reachable from outside.
 
 Define a small function that sends one report from a new resident:
 
@@ -172,6 +174,26 @@ Both send GET requests only. `make chaos` always restores the database, even aft
 refuses new versions for up to an hour, until the errors leave its window. The measured result is in the
 [postmortem](docs/evidence/postmortem.md).
 
+### Live demo
+
+```bash
+make demo         # checks everything, asks before resetting the data, then opens a public address with a QR code
+make demo-local   # the same without the public address: no internet needed
+make gate         # asks the deployment gate its question, without deploying
+```
+
+`make demo` needs `qrencode` for the QR code (`sudo apt install qrencode`) and downloads cloudflared once (30 MB).
+The Cloudflare tunnel exists only while the script runs: Ctrl+C closes it. It shows the page and the API paths
+above, never Grafana, Prometheus, Jaeger, `/metrics` or the API documentation. The script checks this each time, and
+refuses to open the tunnel otherwise. While it is open, Cloudflare sees the IP addresses of the visitors. HoumaOps
+does not store them.
+
+Reports are limited to 20 per second for everybody together, after a first burst of 100. Above that, the answer is
+429 and the phone sends the report again later.
+
+The script of the presentation, in French, is in [docs/demo.md](docs/demo.md), with the measured proof in
+[docs/evidence/demo.md](docs/evidence/demo.md).
+
 ### One-time cleanup for a cluster created before step 8
 
 Traefik moved from the `houmaops` namespace to its own, so that it cannot read the database password.
@@ -244,6 +266,7 @@ make trivy    # the first run downloads a 150 MB database
 - [Kubernetes](docs/evidence/kubernetes.md): network policy, rollout without failure, memory
 - [GitOps](docs/evidence/gitops.md): the gate accepts, refuses, and lets a hotfix through
 - [Postmortem](docs/evidence/postmortem.md): a real outage on purpose, from the failure to the recovery
+- [Live demo](docs/evidence/demo.md): what the public tunnel shows, the rate limit, a timed rehearsal
 - [Security](docs/evidence/security.md): what the scans found, what was fixed, what is accepted
 
 ## Known limits
