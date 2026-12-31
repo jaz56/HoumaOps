@@ -14,7 +14,9 @@ RUN pip install --no-cache-dir -r requirements-dev.txt
 COPY . .
 # Real trace ids in the tests, sent nowhere.
 ENV OTEL_TRACES_EXPORTER=none OTEL_METRICS_EXPORTER=none OTEL_LOGS_EXPORTER=none
-CMD ["opentelemetry-instrument", "python", "-m", "pytest"]
+USER 10001:10001
+# No cache: this user cannot write in /srv.
+CMD ["opentelemetry-instrument", "python", "-m", "pytest", "-p", "no:cacheprovider"]
 
 # Last stage, so the default one: the image we run and publish.
 FROM python:3.14.11-slim-trixie

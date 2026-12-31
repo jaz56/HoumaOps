@@ -8,7 +8,7 @@ COPY . .
 RUN npm run build
 
 # Stage 2: no Node in the image we publish, only nginx and the files.
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24-slim
+FROM nginx/nginx-unprivileged:1.30.9-alpine3.24-slim
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /srv/dist /usr/share/nginx/html
 # The nginx user, as numbers so Kubernetes can check that it is not root.
