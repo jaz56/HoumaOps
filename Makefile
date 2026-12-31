@@ -76,7 +76,8 @@ KIND_NODE = kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939
 # The code is mounted read-only, and the scanners run as you, not as root.
 SCAN = docker run --rm --user $(shell id -u):$(shell id -g) -e HOME=/tmp \
 	-v "$(CURDIR)":/src:ro -v "$(CURDIR)/reports":/reports -w /src
-TRIVY_IMAGE = $(SCAN) $(TRIVY) image --cache-dir /reports/cache --scanners vuln
+# 15 minutes instead of 5: the first run downloads a 150 MB database, too slow for some networks.
+TRIVY_IMAGE = $(SCAN) $(TRIVY) image --timeout 15m --cache-dir /reports/cache --scanners vuln
 
 reports:
 	mkdir -p reports/cache
