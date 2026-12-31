@@ -129,6 +129,21 @@ systemd, acl, dpkg and perl. One flaw is counted once per package.
 - **Trivy checks again on every PR**, with a new database. It fails by itself if one becomes CRITICAL and
   has a fix. A HIGH that gets a fix does not fail: it is only visible in the report.
 
+### Gitleaks: 1 false positive in the README
+
+Found later, on the pull request of step 12: `README.md` line 195, rule `generic-api-key`. The rule looks
+for a word like `api` followed by a long random-looking value. Here it matched the image name and its tag,
+`houmaops-api:<commit SHA>`, in the `gh attestation verify` example.
+
+It is not a secret: the value is the SHA of the merge commit of step 8, `a331acd`, public on GitHub. So
+there is nothing to revoke.
+
+- **Only this finding is ignored**, by its fingerprint (commit, file, rule and line) in `.gitleaksignore`.
+- **The rule stays active**, for the README too: the same match in another commit or on another line has
+  another fingerprint, so it fails again.
+
+With this line, `make gitleaks` finds 0 secrets in the whole history. Without it: 1.
+
 ## Limits of these scans
 
 - Semgrep does not scan `backend/tests`: its default settings skip test folders.
