@@ -21,20 +21,36 @@ const ROOFS: Record<Look["roof"], string> = {
   sheds: `<path class="wall" d="M10 0v-24l21 14v-14l21 14V0z"/>`,
 };
 
-export type Drawing = {
-  name: string;
+type Tank = {
   level: number | null; // 0 to 1, null when we have no data
-  minutes: string;
+  minutes: string; // the big number
   unit: string;
   label: string; // the worst service, or "empty"
+};
+export type Drawing = Tank & {
+  name: string;
   outage: { title: string; service: string } | null;
 };
 
+// The tank on a roof. x: its left side. top: the height of the roof line.
+function bigTank(id: string, x: number, top: number, d: Tank) {
+  const y = top - 122;
+  const water = 112 * (d.level ?? 0);
+  const shape = `x="${x}" y="${y}" width="128" height="112" rx="14"`;
+  return `<path class="line" d="M${x + 18} ${top}v-14M${x + 110} ${top}v-14"/>
+    <path class="lid" d="M${x + 46} ${y - 4}h36"/>
+    <clipPath id="clip-${id}"><rect ${shape}/></clipPath>
+    <rect class="tank" ${shape}/>
+    <rect class="water" clip-path="url(#clip-${id})" x="${x}" width="128"
+      y="${y + 112 - water}" height="${water}"/>
+    <rect class="tank-edge" ${shape}/>
+    <text class="minutes" x="${x + 64}" y="${y + 48}">${d.minutes}</text>
+    <text class="unit" x="${x + 64}" y="${y + 70}">${d.unit}</text>
+    <text class="unit" x="${x + 64}" y="${y + 95}">${d.label}</text>`;
+}
+
 export function house(houma: Houma, d: Drawing) {
   const { top, roof, door } = LOOKS[houma];
-  const tank = { x: 60, y: top - 122, width: 128, height: 112 };
-  const water = tank.height * (d.level ?? 0);
-  const shape = `x="${tank.x}" y="${tank.y}" width="${tank.width}" height="${tank.height}" rx="14"`;
   // From a hole in the tank, over the roof edge, down to the ground.
   const jet = `M62 ${top - 34}Q24 ${top - 40} 22 ${top + 10}V296`;
 
@@ -56,20 +72,27 @@ export function house(houma: Houma, d: Drawing) {
   return `<svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMax" aria-hidden="true"
       class="${d.outage ? "leaking" : ""}">
     <g transform="translate(0 ${top})">${ROOFS[roof]}</g>
-    <path class="line" d="M78 ${top}v-14M170 ${top}v-14"/>
-    <path class="lid" d="M106 ${tank.y - 4}h36"/>
-    <clipPath id="clip-${houma}"><rect ${shape}/></clipPath>
-    <rect class="tank" ${shape}/>
-    <rect class="water" clip-path="url(#clip-${houma})" x="${tank.x}" width="${tank.width}"
-      y="${tank.y + tank.height - water}" height="${water}"/>
-    <rect class="tank-edge" ${shape}/>
-    <text class="minutes" x="124" y="${tank.y + 48}">${d.minutes}</text>
-    <text class="unit" x="124" y="${tank.y + 70}">${d.unit}</text>
-    <text class="unit" x="124" y="${tank.y + 95}">${d.label}</text>
+    ${bigTank(houma, 60, top, d)}
     <path class="wall front" d="M6 ${top}h188v300H6z"/>
     <path class="line" d="M2 ${top}h196"/>
     <text class="name" x="${d.outage ? 111 : 100}" y="${top + 36}">${d.name}</text>
     ${front}
+  </svg>`;
+}
+
+// HoumaOps itself: a computer cabinet, not a house. Its lights are red when the gate refuses.
+export function cabinet(d: Tank & { state: [string, string] }) {
+  return `<svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMax" aria-hidden="true"
+      class="cabinet ${d.level ? "" : "blocked"}">
+    ${bigTank("self", 36, 128, d)}
+    <rect class="case" x="14" y="128" width="172" height="180" rx="6"/>
+    <text class="name" x="100" y="160">HoumaOps</text>
+    <text class="unit" x="100" y="185">${d.state[0]}</text>
+    <rect class="unit-box" x="26" y="196" width="148" height="26" rx="3"/>
+    <path class="vents" d="M38 209h84"/>
+    <circle class="light" cx="142" cy="209" r="6"/><circle class="light" cx="160" cy="209" r="6"/>
+    <rect class="sign" x="26" y="230" width="148" height="60" rx="4"/>
+    <text class="sign-service" x="100" y="269">${d.state[1]}</text>
   </svg>`;
 }
 

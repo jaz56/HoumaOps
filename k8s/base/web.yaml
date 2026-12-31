@@ -39,6 +39,9 @@ spec:
           image: houmaops-web # replaced by the overlays
           # nginx stops if it cannot find the name "api" when it starts. This can happen just after
           # the cluster starts, before its DNS is ready: Kubernetes then restarts it.
+          env:
+            - name: PROMETHEUS_HOST # the full name: the DNS client of nginx does not complete it
+              value: prometheus.houmaops.svc.cluster.local
           ports:
             - containerPort: 8080
           readinessProbe:
@@ -71,6 +74,10 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp # nginx writes its process id and temporary files here
+            - name: conf
+              mountPath: /etc/nginx/conf.d # written at startup from the template of the image
       volumes:
         - name: tmp
+          emptyDir: {}
+        - name: conf
           emptyDir: {}

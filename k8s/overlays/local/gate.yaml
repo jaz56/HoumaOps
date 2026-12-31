@@ -34,6 +34,7 @@ spec:
               value: "false"
             # Prometheus compares by itself: the result is empty unless we are above 1%.
             # Without data the result is empty too, so the first install passes.
+            # The HoumaOps tank shows this same ratio: change frontend/nginx.conf too.
             - name: QUERY
               value: >-
                 sum(rate(http_requests_total{status=~"5.."}[1h]))

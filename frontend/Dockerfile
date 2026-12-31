@@ -12,7 +12,10 @@ FROM nginx/nginx-unprivileged:1.30.9-alpine3.24-slim
 # Security fixes of Alpine that are newer than the nginx image.
 USER root
 RUN apk upgrade --no-cache
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# At startup, the image writes conf.d/default.conf from this template and these variables.
+COPY nginx.conf /etc/nginx/templates/default.conf.template
+# 1: also read the address of the DNS server, for `resolver`.
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 PROMETHEUS_HOST=prometheus
 COPY --from=build /srv/dist /usr/share/nginx/html
 # The nginx user, as numbers so Kubernetes can check that it is not root.
 USER 101:101
