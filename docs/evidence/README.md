@@ -37,7 +37,7 @@ The alert really fired, but on **fictional demo data**.
 
 ## Web app (step 6)
 
-Taken on 28 December 2026 from the containers of `compose.yaml`, in a separate Compose project,
+Taken on 31 December 2026 from the containers of `compose.yaml`, in a separate Compose project,
 with an automated Chromium. **Fictional data:** the past outages come from `backend/seed.sql`. The
 open incident in Le Bardo was opened by three test reports. None of these outages happened.
 
@@ -45,6 +45,11 @@ open incident in Le Bardo was opened by three test reports. None of these outage
 
 `web-wide.png`: 1280x720, no scrolling. Each tank shows the service with the smallest budget left.
 Le Bardo has an open power incident.
+
+![Ariana open on a wide screen](web-detail.png)
+
+`web-detail.png`: the detail of Ariana. Its house has the same background as the panel, and both
+report buttons name the service and the houma.
 
 ![The same page in Arabic](web-arabic.png)
 

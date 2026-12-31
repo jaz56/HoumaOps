@@ -152,6 +152,11 @@ code {
   padding: 0;
   border-bottom: 14px solid var(--ground);
 }
+/* The open house and its panel share one background, like a tab and its page. */
+.house[aria-expanded="true"] {
+  background: var(--lime);
+  border-color: var(--lime);
+}
 .house:focus-visible {
   outline-offset: -4px;
 }
@@ -265,8 +270,14 @@ fieldset {
   padding: 0;
   border: 0;
 }
+#detail-title {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--blue);
+}
 legend,
-h2 {
+h3 {
   margin-bottom: 0.25rem;
   font-size: 1.15rem;
   font-weight: 800;
@@ -388,7 +399,13 @@ li {
     grid-area: 2 / 1 / auto / -1;
     grid-template-columns: 1.6fr 1.1fr 1.1fr auto;
     align-items: start;
-    gap: 1.5rem;
+    gap: 0.5rem 1.5rem;
+  }
+  #detail-title {
+    grid-column: 1 / -2;
+  }
+  #close {
+    grid-area: 1 / -2;
   }
   .service {
     padding: 0.15rem 0.75rem;

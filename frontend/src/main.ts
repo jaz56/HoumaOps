@@ -37,6 +37,7 @@ for (const houma of HOUMAS) {
 }
 const detail = document.createElement("section");
 detail.id = "detail";
+detail.setAttribute("aria-labelledby", "detail-title");
 
 // ---- Small helpers ----
 
@@ -136,7 +137,6 @@ function renderDetail() {
   const house = $(`house-${houma}`);
   // Right after its house: under it on a phone, next in the Tab order everywhere.
   if (house.nextElementSibling !== detail) house.after(detail);
-  detail.setAttribute("aria-label", t.houmas[houma]);
 
   const services = SERVICES.map((name) => {
     const row = rows(houma).find((r) => r.service === name);
@@ -168,14 +168,17 @@ function renderDetail() {
     })
     .join("");
 
+  // On the buttons too: on a phone the title can be scrolled away.
+  const target = `<small>${t.services[service]}${t.comma}${t.houmas[houma]}</small>`;
   show(
     detail,
-    `<fieldset><legend>${t.chooseService}</legend>${services}</fieldset>
+    `<h2 id="detail-title">${t.houmas[houma]}</h2>
+    <fieldset><legend>${t.chooseService}</legend>${services}</fieldset>
     <div class="actions">
-      <button type="button" id="out" data-up="false">${t.out}<small>${t.services[service]}</small></button>
-      <button type="button" id="back" data-up="true">${t.back}<small>${t.services[service]}</small></button>
+      <button type="button" id="out" data-up="false">${t.out}${target}</button>
+      <button type="button" id="back" data-up="true">${t.back}${target}</button>
     </div>
-    <div class="incidents"><h2>${t.lastIncidents}</h2>
+    <div class="incidents"><h3>${t.lastIncidents}</h3>
       ${incidents ? `<ul>${incidents}</ul>` : `<p>${t.noIncident}</p>`}</div>
     <button type="button" id="close">${t.close}</button>`,
   );
@@ -267,6 +270,12 @@ window.addEventListener("online", wakeUp);
 
 // ---- Taps ----
 
+// The strip stays on top of the page: stop just under it, or it hides the title.
+function scrollBelowStrip(element: HTMLElement, block: ScrollLogicalPosition) {
+  document.documentElement.style.scrollPaddingTop = `${$("sticky").offsetHeight + 8}px`;
+  element.scrollIntoView({ block });
+}
+
 street.addEventListener("click", (event) => {
   const target = (event.target as Element).closest<HTMLElement>("button");
   if (!target) return;
@@ -276,7 +285,7 @@ street.addEventListener("click", (event) => {
     const { worst, down } = summary(houma);
     service = down[0] ?? worst?.service ?? "water";
     render();
-    if (open) detail.scrollIntoView({ block: "nearest" });
+    if (open) scrollBelowStrip(detail, "nearest");
   } else if (target.dataset.up && open) {
     addReport(open, service, target.dataset.up === "true");
     results = []; // the previous answer is not about this report
@@ -297,10 +306,7 @@ street.addEventListener("change", (event) => {
 
 $("strip").addEventListener("click", (event) => {
   const houma = (event.target as Element).closest<HTMLElement>("[data-go]")?.dataset.go;
-  if (!houma) return;
-  // The strip stays on top of the page: stop just under it.
-  document.documentElement.style.scrollPaddingTop = `${$("sticky").offsetHeight + 8}px`;
-  $(`house-${houma}`).scrollIntoView({ block: "start" });
+  if (houma) scrollBelowStrip($(`house-${houma}`), "start");
 });
 
 $("notice").addEventListener("click", (event) => {
