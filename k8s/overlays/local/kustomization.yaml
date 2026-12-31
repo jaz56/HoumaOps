@@ -1,0 +1,16 @@
+# minikube with Calico: see `make k8s-up`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: houmaops
+resources:
+  - ../../base
+  - traefik.yaml
+  - ingress.yaml
+# The images published by CI. The tag is the commit SHA on main, never latest.
+images:
+  - name: houmaops-api
+    newName: ghcr.io/jaz56/houmaops-api
+    newTag: 863d111e06eac9b84efbc17c43ddde59919c513e
+  - name: houmaops-web
+    newName: ghcr.io/jaz56/houmaops-web
+    newTag: 863d111e06eac9b84efbc17c43ddde59919c513e

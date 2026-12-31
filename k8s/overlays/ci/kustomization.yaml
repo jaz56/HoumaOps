@@ -1,0 +1,13 @@
+# kind, for the pipeline of step 8. The images are built from the pull request and
+# loaded into the cluster: they are never downloaded. No Ingress controller here,
+# the tests use `kubectl port-forward`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: houmaops
+resources:
+  - ../../base
+images:
+  - name: houmaops-api
+    newTag: ci
+  - name: houmaops-web
+    newTag: ci

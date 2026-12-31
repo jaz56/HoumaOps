@@ -1,0 +1,19 @@
+# Once a policy selects a pod, everything it does not allow is refused.
+# The label is on the api and on the schema Job, and on nothing else.
+# It needs a network plugin that applies policies (Calico in minikube).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              db-client: "true"
+      ports:
+        - port: 5432
