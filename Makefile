@@ -40,11 +40,13 @@ k8s-up: .env
 		| $(KUBECTL) apply --server-side -f -
 	@# A Job cannot be modified: delete the old one, the new one runs again.
 	$(KUBECTL) delete job schema --ignore-not-found
-	$(KUBECTL) apply -k k8s/overlays/local
+	@# Two namespaces in this one, houmaops and traefik, so none is given here.
+	kubectl --context houmaops apply -k k8s/overlays/local
 	$(KUBECTL) apply -k k8s/monitoring
 	$(KUBECTL) rollout status statefulset/postgres --timeout 10m
 	$(KUBECTL) wait --for condition=complete job/schema --timeout 5m
 	$(KUBECTL) rollout status deployment --timeout 10m
+	kubectl --context houmaops --namespace traefik rollout status deployment --timeout 10m
 	@# The whole path: Ingress, nginx, API, database.
 	curl -fsS -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors http://localhost:8081/api/status
 	@echo

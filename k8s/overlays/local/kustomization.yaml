@@ -1,11 +1,10 @@
 # minikube with Calico: see `make k8s-up`.
+# No "namespace:" here: the base sets houmaops, and the traefik folder sets traefik.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: houmaops
 resources:
   - ../../base
-  - traefik.yaml
-  - ingress.yaml
+  - traefik
 # The images published by CI. The tag is the commit SHA on main, never latest.
 images:
   - name: houmaops-api
