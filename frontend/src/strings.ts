@@ -16,6 +16,17 @@ const fr = {
     "el-menzah": "El Menzah",
   } as Record<Houma, string>,
   services: { water: "Eau", power: "Courant", internet: "Internet" } as Record<Service, string>,
+  // The seventh tank. Two short lines for each state: they are written on the drawing.
+  self: {
+    unit: "de budget",
+    label: "sur 1 heure",
+    open: ["Déploiements", "ouverts"] as [string, string],
+    blocked: ["Déploiements", "bloqués"] as [string, string],
+    unknown: ["Mesure", "impossible"] as [string, string],
+    about: "HoumaOps, notre propre application.",
+    left: (percent: string) =>
+      `Il reste ${percent} de notre budget d'erreur sur la dernière heure.`,
+  },
   comma: ", ",
   strip: "Aller à une houma",
   minutes: "min",
@@ -71,6 +82,15 @@ const ar: typeof fr = {
     "el-menzah": "المنزه",
   },
   services: { water: "الماء", power: "الضو", internet: "الأنترنات" },
+  self: {
+    unit: "من الميزانيّة",
+    label: "في ساعة",
+    open: ["التحديثات", "مسموحة"],
+    blocked: ["التحديثات", "موقّفة"],
+    unknown: ["القيس", "موش ممكن"],
+    about: "HoumaOps، التطبيقة متاعنا.",
+    left: (percent) => `مازال ${percent} من ميزانيّة الأخطاء متاعنا في آخر ساعة.`,
+  },
   comma: "، ",
   strip: "امشي لحومة",
   minutes: "دقيقة",

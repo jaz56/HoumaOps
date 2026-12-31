@@ -20,7 +20,8 @@ monitor servers: SLOs, incidents, MTTR and error budgets. The residents are the 
 | MTTR | mean duration of the closed incidents |
 
 HoumaOps also has an SLO for itself: 99% of its API requests without a server error, with a
-dashboard and an alert.
+dashboard and an alert. The seventh tank, on a dark cabinet, is our own error budget over the last hour.
+It is empty exactly when the [deployment gate](docs/adr/0001-error-budget-gate.md) refuses a new version.
 
 ## Architecture
 
@@ -28,6 +29,7 @@ dashboard and an alert.
 flowchart LR
     resident([Resident's browser]) --> traefik[Traefik<br/>Kubernetes only]
     traefik --> web[web<br/>nginx + TypeScript]
+    web -->|/self: one fixed query| prometheus
     web -->|/api| api[api<br/>FastAPI, 2 replicas<br/>in Kubernetes]
     api --> db[(PostgreSQL)]
     api -.->|traces| jaeger[Jaeger]
@@ -42,7 +44,8 @@ The backend is limited to 150 lines, and CI checks it.
 | `backend/` | API, SQL, tests |
 | `frontend/` | web app: French and Tunisian Arabic, works offline |
 | `k8s/` | Kustomize manifests, Prometheus and Grafana configuration |
-| `scripts/`, `security/` | smoke test, deployment script, ZAP rules |
+| `scripts/`, `security/` | smoke test, deployment script, outage on purpose, ZAP rules |
+| `load/` | k6 load test |
 | `docs/adr/` | decisions and their reasons |
 | `docs/evidence/` | results of real runs |
 
@@ -158,6 +161,17 @@ is not allowed to manage any Secret or volume.
 make k8s-down   # stops the cluster, keeps the data
 ```
 
+### Load test and outage on purpose
+
+```bash
+make load    # 1 minute, 20 visitors. Fails if more than 1% of the API requests fail
+make chaos   # stops the database under traffic until the alert fires, then restores it
+```
+
+Both send GET requests only. `make chaos` always restores the database, even after Ctrl+C. Afterwards the gate
+refuses new versions for up to an hour, until the errors leave its window. The measured result is in the
+[postmortem](docs/evidence/postmortem.md).
+
 ### One-time cleanup for a cluster created before step 8
 
 Traefik moved from the `houmaops` namespace to its own, so that it cannot read the database password.
@@ -229,6 +243,7 @@ make trivy    # the first run downloads a 150 MB database
 - [Screenshots](docs/evidence/README.md): logs, traces, dashboards, alert, web app, attestation
 - [Kubernetes](docs/evidence/kubernetes.md): network policy, rollout without failure, memory
 - [GitOps](docs/evidence/gitops.md): the gate accepts, refuses, and lets a hotfix through
+- [Postmortem](docs/evidence/postmortem.md): a real outage on purpose, from the failure to the recovery
 - [Security](docs/evidence/security.md): what the scans found, what was fixed, what is accepted
 
 ## Known limits

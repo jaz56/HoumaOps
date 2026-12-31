@@ -1,6 +1,7 @@
 // Page state, rendering and events.
 import {
   addReport,
+  fetchSelf,
   fetchSnapshot,
   HOUMAS,
   type Houma,
@@ -12,12 +13,13 @@ import {
   savedSnapshot,
   sendQueue,
 } from "./api";
-import { house, miniTank } from "./house";
+import { cabinet, house, miniTank } from "./house";
 import { type Language, strings } from "./strings";
 
 const BUDGET = 432; // minutes: 1% of 30 days
 
 let snapshot = savedSnapshot();
+let budget: number | null = null; // our own error budget left, null when we cannot measure it
 let failed = false; // did the last refresh fail?
 let open: Houma | null = null;
 let service: Service = "water";
@@ -35,6 +37,8 @@ for (const houma of HOUMAS) {
     `<button type="button" class="house" id="house-${houma}" data-houma="${houma}"></button>`,
   );
 }
+// Not a button: HoumaOps has no services to choose and receives no reports.
+street.insertAdjacentHTML("beforeend", `<div class="house" id="house-self" role="img"></div>`);
 const detail = document.createElement("section");
 detail.id = "detail";
 detail.setAttribute("aria-labelledby", "detail-title");
@@ -117,6 +121,16 @@ function renderHouse(houma: Houma) {
   );
 }
 
+const percent = () => (budget === null ? "?" : `${Math.round(budget * 100)}%`);
+
+function renderSelf() {
+  const { unit, label, open, blocked, unknown } = t.self;
+  const state = budget === null ? unknown : budget ? open : blocked;
+  const left = budget === null ? "" : t.self.left(percent());
+  $("house-self").setAttribute("aria-label", `${t.self.about} ${left} ${state.join(" ")}.`);
+  show($("house-self"), cabinet({ level: budget, minutes: percent(), unit, label, state }));
+}
+
 function renderStrip() {
   $("strip").setAttribute("aria-label", t.strip);
   show(
@@ -127,7 +141,9 @@ function renderStrip() {
         ${miniTank(worst?.budget_remaining ?? null)}
         ${down.length ? `<b class="mark" role="img" aria-label="${t.serviceDown}">!</b>` : ""}
         <b>${worst ? minutesLeft(worst) : "?"}</b><span>${t.houmas[houma]}</span></button>`;
-    }).join(""),
+    }).join("") +
+      `<button type="button" id="go-self" data-go="self" class="${budget === 0 ? "alert" : ""}">
+        ${miniTank(budget)}<b>${percent()}</b><span>HoumaOps</span></button>`,
   );
 }
 
@@ -220,6 +236,7 @@ function render() {
   renderNotice();
   renderStrip();
   HOUMAS.forEach(renderHouse);
+  renderSelf();
   renderDetail();
 }
 
@@ -238,12 +255,14 @@ async function refresh() {
   refreshing = true;
   do {
     again = false;
-    try {
-      snapshot = await fetchSnapshot();
-      failed = false;
-    } catch {
-      failed = true; // keep the last known state on the screen
-    }
+    // Separately: our own tank must still work when the database is down.
+    const [next, own] = await Promise.all([
+      fetchSnapshot().catch(() => null),
+      fetchSelf().catch(() => null),
+    ]);
+    failed = !next;
+    snapshot = next ?? snapshot; // on a failure, keep the last known state on the screen
+    budget = own;
     render();
   } while (again);
   refreshing = false;

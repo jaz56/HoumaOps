@@ -116,7 +116,7 @@ code {
 }
 #strip {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   background: var(--lime);
 }
 #strip button {
@@ -127,7 +127,7 @@ code {
   line-height: 1.15;
 }
 #strip span {
-  font-size: 0.7rem;
+  font-size: 0.65rem;
 }
 #strip .mini {
   width: 1.75rem;
@@ -215,6 +215,39 @@ svg .unit {
 svg .name {
   font-size: 33px;
   fill: var(--blue);
+}
+
+/* HoumaOps itself: a dark cabinet, so nobody takes it for a seventh neighbourhood. */
+.case {
+  fill: var(--ink);
+}
+.cabinet .name,
+.cabinet .case ~ .unit {
+  fill: var(--lime);
+}
+.unit-box {
+  fill: #2c4f73;
+}
+.vents {
+  stroke: var(--ink);
+  stroke-width: 6;
+  stroke-dasharray: 8 6;
+}
+.light {
+  fill: #7ddc8a;
+}
+.blocked .light,
+.blocked .sign {
+  fill: var(--red);
+}
+.blocked .sign-service {
+  fill: var(--lime);
+}
+.cabinet .name {
+  font-size: 29px;
+}
+.cabinet .minutes {
+  font-size: 44px; /* 100% is wider than 432 */
 }
 
 /* An open incident: the whole wall changes, not only a small sign. */
@@ -360,7 +393,7 @@ li {
   border-radius: 6px;
 }
 
-/* ---- Wide screens: one street, six houses, no scrolling ---- */
+/* ---- Wide screens: one street, six houses and HoumaOps, no scrolling ---- */
 
 @media (min-width: 900px) and (min-height: 600px) {
   body {
@@ -384,7 +417,7 @@ li {
   #street {
     flex: 1;
     display: grid;
-    grid-template: minmax(0, 1fr) auto / repeat(6, minmax(0, 1fr));
+    grid-template: minmax(0, 1fr) auto / repeat(7, minmax(0, 1fr));
     min-height: 0;
   }
   .house {

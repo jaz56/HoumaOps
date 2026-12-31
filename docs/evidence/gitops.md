@@ -6,7 +6,7 @@ shortened to 7 characters.
 **How it was tested.** The `deploy` branch does not exist on GitHub before the first merge. So for these
 tests only, Argo CD read a temporary Git server inside the cluster. The commits were made by the real
 `scripts/write-deploy.sh`, then the tag was replaced by one of our images that already exist on GHCR. The
-path from GitHub to minikube is not covered here.
+path from GitHub to minikube came later: see [the first real deployment](#the-first-real-deployment-from-github-to-minikube).
 
 ## The gate, in both directions
 
@@ -66,6 +66,42 @@ Refused at 13:26:47. Healthy requests then brought the ratio down, and nobody to
 ```
 
 Without that traffic, the errors leave the one-hour window by themselves after an hour.
+
+## The first real deployment, from GitHub to minikube
+
+The merge of step 9, commit `1d9c2fd`, on 31 December 2026. No temporary Git server here.
+
+| UTC | What happened | Source |
+|---|---|---|
+| 14:00:19 | the merge starts CI on `main` | GitHub Actions |
+| 14:03:49 | all checks passed, both images are published, CI writes the `deploy` branch | commit `bcc439e` |
+| about 14:20, and again about 14:50 | Argo CD cannot read GitHub | `make k8s-status`, below |
+| 14:57:18 | last DNS error found | log of `argocd-repo-server` |
+| 14:58:40 | Argo CD starts the deployment | history of the Application |
+| 14:59:05 | deployed: Synced, Healthy, running `1d9c2fd` | history of the Application |
+
+### The problem: the cluster could not resolve github.com
+
+```text
+Sync:    Unknown
+Health:  Healthy
+Problem: Failed to load target state: failed to generate manifest for source 1 of 1: rpc error: code = Unknown desc = failed to list refs: Get "https://github.com/jaz56/HoumaOps.git/info/refs?service=git-upload-pack": dial tcp: lookup github.com on 10.96.0.10:53: server misbehaving
+Running: ghcr.io/jaz56/houmaops-api:07a82b8
+```
+
+- `10.96.0.10` is CoreDNS, the DNS server of the cluster. It passes the names it does not know to Docker.
+- `git fetch` worked from Ubuntu, so only the cluster was affected. `minikube start` also said that it could
+  not reach registry.k8s.io "from inside the minikube container".
+- Restarting WSL, Docker Desktop and the cluster did not fix it.
+- **Fix:** public DNS servers (`1.1.1.1` and `8.8.8.8`) in the settings of Docker Desktop, then a restart of
+  CoreDNS.
+- **Cause: not proven.** The wifi network had changed earlier that day, which is a possible cause.
+
+During the whole problem, the app stayed Healthy on the old version `07a82b8`: when Argo CD cannot read Git, it
+changes nothing.
+
+**What this does not prove.** The refresh was forced by hand after the fix. So this shows that the path from
+GitHub to minikube works, but not yet a fully automatic deployment.
 
 ## The database is protected
 

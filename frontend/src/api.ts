@@ -59,6 +59,21 @@ export async function fetchSnapshot(): Promise<Snapshot> {
   return snapshot;
 }
 
+// ---- State of HoumaOps itself ----
+
+const LIMIT = 0.01; // our SLO allows 1% of errors, the same limit as the deployment gate
+
+// What is left of our own error budget: 0 exactly when the gate refuses, otherwise 0.01 to 1.
+// It does not need the database: nginx asks Prometheus.
+export async function fetchSelf(): Promise<number> {
+  const response = await fetch("/self", { signal: AbortSignal.timeout(4000) });
+  if (!response.ok) throw new Error(`/self: HTTP ${response.status}`);
+  const { data } = await response.json();
+  // Without traffic there is no ratio (empty or NaN): nothing was spent, and the gate accepts.
+  const errors = Number(data.result[0]?.value[1] ?? 0) || 0;
+  return errors > LIMIT ? 0 : Math.max(0.01, 1 - errors / LIMIT);
+}
+
 // ---- Reports: always queued first, then sent ----
 
 export const queue = () => read<Report[]>("queue", []);

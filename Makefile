@@ -1,5 +1,5 @@
 .PHONY: up down test seed logs k8s-up k8s-status k8s-down k8s-seed \
-	semgrep gitleaks images trivy kind-up smoke zap kind-down
+	load chaos semgrep gitleaks images trivy kind-up smoke zap kind-down
 
 # Start everything and wait until it is healthy.
 # App: http://localhost:8080
@@ -78,6 +78,19 @@ k8s-down:
 # Load the FICTIONAL demo incidents. Safe to run more than once.
 k8s-seed:
 	$(KUBECTL) exec -i postgres-0 -- psql -v ON_ERROR_STOP=1 -U houmaops -d houmaops < backend/seed.sql
+
+# Load test of the minikube app: 20 visitors, GET only. Fails if we break our own SLO.
+# Inside the Docker network of minikube, where the Ingress has the port 30080.
+K6 = grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+DURATION = 1m
+load:
+	docker run --rm --interactive --name houmaops-k6 --network houmaops \
+		--env DURATION=$(DURATION) $(K6) run --quiet - < load/k6.js
+
+# A real outage of the database on minikube, always repaired at the end, even after Ctrl+C.
+# Afterwards, the gate refuses new versions for up to an hour.
+chaos:
+	scripts/chaos.sh
 
 # Security scans. CI runs these same targets, with the same versions.
 # Each scanner is an official image pinned by digest. Reports go to reports/, never committed.

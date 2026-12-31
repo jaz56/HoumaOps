@@ -44,4 +44,6 @@ check "1st up report: still open" '{"state":"down"}' "$(report 1 true)"
 check "2nd up report: incident closes" '{"state":"up"}' "$(report 2 true)"
 check "incident recorded" $((before + 1)) "$(count '/api/incidents?houma=ariana')"
 check "unknown houma refused" 422 "$(code '/api/incidents?houma=paris')"
+# No Prometheus in this cluster: nginx must start anyway, and only this path may fail.
+check "our own budget: no Prometheus here" 502 "$(code /self)"
 check "metrics not public" 404 "$(code /api/metrics)"
