@@ -1,0 +1,76 @@
+# Argo CD itself, applied by `make k8s-up`. The lightest official install: "core" has no web page,
+# no API server and no accounts. Three pods: controller, repo-server and redis (its cache).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - namespace.yaml
+  # v3.6.7. The commit, not the tag: a tag could be moved. Same rule as the GitHub Actions.
+  - https://raw.githubusercontent.com/argoproj/argo-cd/803c55c4f03d8800ec228b9c24dd302c23df2ec1/manifests/core-install.yaml
+patches:
+  # ApplicationSet generates many Applications from a template. We have one: remove it.
+  - target: {name: "^argocd-applicationset-controller(-network-policy)?$"}
+    patch: |
+      $patch: delete
+      kind: Any
+      metadata: {name: any}
+  - target: {kind: CustomResourceDefinition, name: "^applicationsets[.]argoproj[.]io$"}
+    patch: |
+      $patch: delete
+      kind: Any
+      metadata: {name: any}
+
+  # Traefik never fills in the status of an Ingress, and by default Argo CD waits for it:
+  # without this, a deployment would never finish.
+  - patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-cm
+      data:
+        resource.customizations.health.networking.k8s.io_Ingress: |
+          return {status = "Healthy"}
+
+  # The official file sets no memory limits.
+  - patch: |
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: argocd-application-controller
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-application-controller
+                imagePullPolicy: IfNotPresent
+                resources:
+                  requests: {cpu: 100m, memory: 256Mi}
+                  limits: {cpu: "1", memory: 512Mi}
+  - patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-repo-server
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-repo-server
+                imagePullPolicy: IfNotPresent
+                resources:
+                  requests: {cpu: 50m, memory: 64Mi}
+                  limits: {cpu: "1", memory: 256Mi}
+  - patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-redis
+      spec:
+        template:
+          spec:
+            containers:
+              - name: redis
+                imagePullPolicy: IfNotPresent
+                resources:
+                  requests: {cpu: 10m, memory: 16Mi}
+                  limits: {cpu: 200m, memory: 64Mi}

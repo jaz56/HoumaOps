@@ -1,7 +1,11 @@
+# Argo CD deploys in the order of the waves: the database (-2), its tables (-1), then the rest (0).
+# Without Argo CD, these annotations do nothing.
 apiVersion: v1
 kind: Service
 metadata:
   name: postgres
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
 spec:
   clusterIP: None # the name gives the address of the pod itself: there is only one
   selector:
@@ -13,6 +17,9 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: postgres
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false # never delete the database
 spec:
   serviceName: postgres
   replicas: 1

@@ -1,0 +1,50 @@
+# What Argo CD may do: this repo only, two namespaces only.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: houmaops
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/jaz56/HoumaOps.git
+  destinations:
+    - {server: https://kubernetes.default.svc, namespace: houmaops}
+    - {server: https://kubernetes.default.svc, namespace: traefik}
+  clusterResourceWhitelist: # the only kind outside a namespace that it may create
+    - {group: "", kind: Namespace}
+  # The password and the database volume are never managed by Argo CD, even by mistake:
+  # a commit that contains one of them is refused.
+  namespaceResourceBlacklist:
+    - {group: "", kind: Secret}
+    - {group: "", kind: PersistentVolumeClaim}
+---
+# What to deploy. Prometheus is not in this path: it must be there before the app, to judge it.
+# No finalizer: deleting this Application does not delete the app.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: houmaops
+  namespace: argocd
+spec:
+  project: houmaops
+  source:
+    repoURL: https://github.com/jaz56/HoumaOps.git
+    targetRevision: deploy # written by CI, see scripts/write-deploy.sh
+    path: k8s/overlays/local
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: houmaops
+  syncPolicy:
+    automated:
+      prune: true # deletes the old ConfigMaps. postgres and the namespaces are protected.
+      # Never turn this on: a self-heal sync does not run the hooks, so it would skip the gate.
+      selfHeal: false
+    # Refused by the gate? Ask again every 2 minutes, always with the newest commit. So the
+    # version is deployed once the budget recovers, and a hotfix takes its place meanwhile.
+    retry:
+      limit: -1 # no limit
+      refresh: true
+      backoff:
+        duration: 2m
+        factor: 1
+        maxDuration: 2m

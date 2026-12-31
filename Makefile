@@ -1,4 +1,4 @@
-.PHONY: up down test seed logs k8s-up k8s-down k8s-seed \
+.PHONY: up down test seed logs k8s-up k8s-status k8s-down k8s-seed \
 	semgrep gitleaks images trivy kind-up smoke zap kind-down
 
 # Start everything and wait until it is healthy.
@@ -25,8 +25,11 @@ logs: .env
 # Kubernetes. Its own minikube cluster and its own ports: Compose can run at the same time.
 # The context is always named, so these commands never touch another cluster.
 KUBECTL = kubectl --context houmaops --namespace houmaops
+ARGO = kubectl --context houmaops --namespace argocd
 
-# Safe to run more than once. The first run downloads about 2 GB: if a slow network makes it
+# Creates the cluster, the Secret, the monitoring and Argo CD. Argo CD then deploys the app itself,
+# from the `deploy` branch on GitHub.
+# Safe to run more than once. The first run downloads about 2.3 GB: if a slow network makes it
 # time out, run it again, the cluster keeps downloading meanwhile.
 # The ports are chosen when the cluster is created: Docker publishes them on localhost,
 # for WSL and for the browser in Windows.
@@ -39,14 +42,19 @@ k8s-up: .env
 	@grep '^POSTGRES_PASSWORD=' .env \
 		| $(KUBECTL) create secret generic postgres --from-env-file=/dev/stdin --dry-run=client -o yaml \
 		| $(KUBECTL) apply --server-side -f -
-	@# A Job cannot be modified: delete the old one, the new one runs again.
-	$(KUBECTL) delete job schema --ignore-not-found
-	@# Two namespaces in this one, houmaops and traefik, so none is given here.
-	kubectl --context houmaops apply -k k8s/overlays/local
+	@# Outside Argo CD, and first: the gate asks Prometheus before each deployment.
 	$(KUBECTL) apply -k k8s/monitoring
-	$(KUBECTL) rollout status statefulset/postgres --timeout 10m
-	$(KUBECTL) wait --for condition=complete job/schema --timeout 5m
+	$(KUBECTL) rollout status deployment/prometheus --timeout 10m
+	@# Server-side: the Argo CD definitions are too big for a normal apply.
+	$(ARGO) apply --server-side --force-conflicts -k k8s/argocd/install
+	$(ARGO) wait --for condition=established crd/applications.argoproj.io crd/appprojects.argoproj.io
+	$(ARGO) rollout status deployment --timeout 10m
+	$(ARGO) rollout status statefulset --timeout 10m
+	$(ARGO) apply -f k8s/argocd/app.yaml
+	@# From here Argo CD works alone. We only wait: the app last, it comes after the database.
+	$(KUBECTL) wait --for create deployment/api deployment/web --timeout 10m
 	$(KUBECTL) rollout status deployment --timeout 10m
+	kubectl --context houmaops --namespace traefik wait --for create deployment/traefik --timeout 5m
 	kubectl --context houmaops --namespace traefik rollout status deployment --timeout 10m
 	@# The whole path: Ingress, nginx, API, database.
 	curl -fsS -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors http://localhost:8081/api/status
@@ -55,6 +63,12 @@ k8s-up: .env
 	@echo "Grafana:    http://localhost:3001"
 	@echo "Prometheus: http://localhost:9091"
 	@echo "Jaeger:     http://localhost:16687"
+
+# What did Argo CD do, and what did the gate say?
+k8s-status:
+	@$(ARGO) get application houmaops -o jsonpath='{"Sync:    "}{.status.sync.status}{"\nHealth:  "}{.status.health.status}{"\nLast:    "}{.status.operationState.phase}{" "}{.status.operationState.message}{"\n"}{range .status.conditions[*]}{"Problem: "}{.message}{"\n"}{end}'
+	@$(KUBECTL) get deployment api web -o jsonpath='{range .items[*]}{"Running: "}{.spec.template.spec.containers[0].image}{"\n"}{end}'
+	@$(KUBECTL) logs job/gate
 
 # Stop the cluster. The data stays.
 # To delete everything, data included: minikube delete --profile houmaops

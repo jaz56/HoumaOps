@@ -1,9 +1,13 @@
 # Creates the tables. Safe to run at every deployment: see schema.sql.
-# A Job cannot be modified, so `make k8s-up` deletes the old one first.
+# A Job cannot be modified, so Argo CD deletes the old one first (BeforeHookCreation).
 apiVersion: batch/v1
 kind: Job
 metadata:
   name: schema
+  annotations: # see postgres.yaml for the waves
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   backoffLimit: 3
   activeDeadlineSeconds: 300
