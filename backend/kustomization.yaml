@@ -1,0 +1,10 @@
+# schema.sql as a ConfigMap, for k8s/base. It is here because Kustomize refuses to read
+# a file outside its own folder, and we do not want a second copy of the SQL.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+configMapGenerator:
+  - name: schema
+    files: [schema.sql]
+    options:
+      annotations:
+        argocd.argoproj.io/sync-wave: "-2" # before the schema Job, which reads it

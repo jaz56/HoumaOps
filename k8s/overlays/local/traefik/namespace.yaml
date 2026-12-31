@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: traefik
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false # same rule as houmaops
+  labels:
+    pod-security.kubernetes.io/enforce: restricted # same rule as houmaops

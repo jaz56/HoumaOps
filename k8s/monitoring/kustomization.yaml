@@ -1,0 +1,19 @@
+# Applied separately from the app: Prometheus must stay when the app is redeployed.
+# The namespace itself is in k8s/base.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: houmaops
+resources:
+  - prometheus.yaml
+  - grafana.yaml
+  - jaeger.yaml
+# The same files as in compose.yaml.
+configMapGenerator:
+  - name: prometheus
+    files: [prometheus.yml, alerts.yml]
+  - name: grafana-datasources
+    files: [houmaops.yml=grafana/datasources.yml]
+  - name: grafana-providers
+    files: [houmaops.yml=grafana/dashboards.yml]
+  - name: grafana-dashboards
+    files: [grafana/dashboards/service.json, grafana/dashboards/tunis.json]

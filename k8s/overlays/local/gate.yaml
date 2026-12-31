@@ -1,0 +1,75 @@
+# The error-budget gate: see docs/adr/0001-error-budget-gate.md.
+# Argo CD runs this Job before each deployment (PreSync). If it fails, nothing is changed.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gate
+  namespace: houmaops
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    # Kept after the run, so its log can be read. Deleted just before the next run.
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 0 # Argo CD does the retries
+  activeDeadlineSeconds: 120
+  template:
+    metadata:
+      labels:
+        app: gate
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gate
+          image: postgres:18.7-alpine # only for sh and wget: already in the cluster
+          env:
+            - name: HOTFIX # set to true by CI when the PR title starts with [hotfix]
+              value: "false"
+            # Prometheus compares by itself: the result is empty unless we are above 1%.
+            # Without data the result is empty too, so the first install passes.
+            - name: QUERY
+              value: >-
+                sum(rate(http_requests_total{status=~"5.."}[1h]))
+                / sum(rate(http_requests_total[1h])) > 0.01
+          command:
+            - sh
+            - -c
+            - |
+              if [ "$HOTFIX" = true ]; then
+                echo "PASS hotfix: the error budget was not checked"
+                exit 0
+              fi
+              for try in 1 2 3 4 5; do
+                answer=$(wget -q -T 5 -O - --post-data "query=$QUERY" http://prometheus:9090/api/v1/query) && break
+                sleep 5
+              done
+              echo "Prometheus: $answer"
+              case "$answer" in
+                *'"status":"success"'*'"result":[]'*)
+                  echo "PASS at most 1% of errors in the last hour, or no data" ;;
+                *'"status":"success"'*)
+                  echo "FAIL more than 1% of errors in the last hour: not deployed"
+                  exit 1 ;;
+                *)
+                  echo "FAIL no valid answer from Prometheus: not deployed"
+                  exit 1 ;;
+              esac
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 200m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

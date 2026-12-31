@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: api
+    # One target per address behind this name, so each API replica is read separately.
+    # Kubernetes: the api-pods Service. Compose: an alias of the only api container.
+    dns_sd_configs:
+      - names: [api-pods]
+        type: A
+        port: 8000
+        refresh_interval: 15s
