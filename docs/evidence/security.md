@@ -2,6 +2,7 @@
 
 Real scans from 31 December 2026. "Before" is my computer, except ZAP. "Now" is the first CI run of the
 pull request, [run 52947855408](https://github.com/jaz56/HoumaOps/actions/runs/52947855408). Both use the same `make` targets.
+For ZAP, "Before" is that first run and "Now" is the run of the fix, [run 52951031159](https://github.com/jaz56/HoumaOps/actions/runs/52951031159).
 A result that does not exist yet is marked **pending**.
 
 ## What is scanned
@@ -24,7 +25,7 @@ network. The reports of each run are in the artifacts of the CI run.
 | Semgrep | 1 | 0 | fixed |
 | Trivy, web image | 4 CRITICAL, 18 HIGH | 0 | fixed |
 | Trivy, api image | 0 CRITICAL, 55 HIGH | 0 CRITICAL, 54 HIGH | 1 fixed, 54 accepted |
-| ZAP | 1 warning, 113 rules passed | fixed, new scan **pending** | the next CI run scans the fix |
+| ZAP | 1 warning, 113 rules passed | 0 warnings, 114 rules passed | fixed |
 
 ## Fixed
 
@@ -54,7 +55,8 @@ the database stopped. The table gives how many times the header is in the answer
 ZAP also reported "A Client Error response code was returned" (100000), for information only. These are
 the 404 and 422 answers to its invalid requests: what the API must do.
 
-**Pending:** the ZAP report after the fix, from the next CI run.
+After: [ZAP report](security/zap-after.md), from the [green run](https://github.com/jaz56/HoumaOps/actions/runs/52951031159). Rule 10021 passes, and all 8 checks
+are green.
 
 ### nginx: 4 CRITICAL (before and after)
 
