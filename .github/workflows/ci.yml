@@ -98,37 +98,141 @@ jobs:
       - run: npm run lint
       - run: npm run build # checks the types first
 
-  # Only on main, and only once the four checks have passed. One run per image.
-  publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [lint, test, line-limit, frontend]
+  # The scans use the same make targets as on my computer. `if: always()`: a scan that
+  # fails still gives its report.
+  semgrep:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # Replaces the default above, for this job only.
-    permissions:
-      contents: read
-      packages: write
-    strategy:
-      matrix:
-        include:
-          - name: houmaops-api
-            folder: backend
-          - name: houmaops-web
-            folder: frontend
-    env:
-      IMAGE: ghcr.io/jaz56/${{ matrix.name }}:${{ github.sha }} # GHCR refuses uppercase
-      FOLDER: ${{ matrix.folder }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the image
-        run: >-
-          docker build --tag "$IMAGE"
-          --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
-          "$FOLDER"
+      - run: make semgrep
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-semgrep
+          path: reports/semgrep.json
+
+  gitleaks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the whole history, not only the last commit
+      - run: make gitleaks
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-gitleaks
+          path: reports/gitleaks.json
+
+  # Builds both images once. `dast` attacks these same images and `publish` pushes them.
+  trivy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make images
+      - run: make --keep-going trivy # checks both images even if the first one fails
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-trivy
+          path: |
+            reports/trivy-*.json
+            reports/sbom-*.spdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images
+          path: reports/houmaops-*.tar
+          retention-days: 1 # only for the next jobs
+
+  # A temporary cluster inside the runner: ZAP never attacks a public address.
+  dast:
+    needs: [lint, test, line-limit, frontend, trivy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+          path: reports
+      - name: Install kind
+        run: |
+          curl -fsSL -o /tmp/kind https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+          echo "aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d  /tmp/kind" | sha256sum --check
+          sudo install /tmp/kind /usr/local/bin/kind
+      - run: make kind-up
+      - run: make smoke
+      - run: make zap
+      - name: Show the state of the cluster
+        if: failure()
+        run: |
+          kubectl --context kind-houmaops-ci --namespace houmaops get pods,events
+          kubectl --context kind-houmaops-ci --namespace houmaops logs deployment/api --all-pods --tail 50
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-zap
+          path: reports/zap/zap.*
+
+  # Only on main, and only once all the checks have passed. One run per image.
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lint, test, line-limit, frontend, semgrep, gitleaks, trivy, dast]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Replaces the default above, for this job only. It cannot even read the code: not needed.
+    permissions:
+      packages: write # push the image
+      id-token: write # prove to Sigstore that this workflow is signing
+      attestations: write # store the signed attestations
+    strategy:
+      matrix:
+        name: [api, web]
+    env:
+      IMAGE: ghcr.io/jaz56/houmaops-${{ matrix.name }} # GHCR refuses uppercase
+      NAME: ${{ matrix.name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: report-trivy
       - name: Log in to GHCR
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }} # temporary, created by GitHub for this job
         run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-      - run: docker push "$IMAGE"
+      - name: Push the image that was scanned and tested
+        id: push
+        run: |
+          docker load --input "houmaops-$NAME.tar"
+          docker tag "houmaops-$NAME:ci" "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:$GITHUB_SHA"
+          # The digest identifies the exact content. A tag could be moved, a digest cannot.
+          digest=$(docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA" --format '{{.Manifest.Digest}}')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Sign the provenance (which commit and workflow made this image)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false # would need one more permission
+      - name: Sign the SBOM (what this image contains)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: sbom-${{ matrix.name }}.spdx.json
+          push-to-registry: true
+          create-storage-record: false
