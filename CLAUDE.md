@@ -12,6 +12,9 @@ Individual student DevOps project. I must be able to explain every line orally.
 - Backend: `backend/app/*.py` stays UNDER 150 lines in total (`wc -l`, everything
   counted). CI fails above that. Do not compress code to cheat: remove features.
 - One GitHub issue = one branch = one Pull Request. Never commit to `main`.
+- Never run `git push` and never create a Pull Request. Commit locally on the branch,
+  then give me the exact commands to push and open the PR myself. After I push, you
+  may read the CI results.
 - Never merge a PR. I read it, then I merge it.
 - Never write peer-review comments for me.
 - No secrets in the repo. Provide `.env.example` and a Secret template only.
@@ -34,7 +37,7 @@ Individual student DevOps project. I must be able to explain every line orally.
 | Tracing | OpenTelemetry via the `opentelemetry-instrument` command, Jaeger |
 | Logs | JSON on stdout, each line carrying the trace_id |
 | CI/CD | GitHub Actions, GHCR, kind in CI |
-| Kubernetes | minikube (Calico CNI), Kustomize, Argo CD |
+| Kubernetes | minikube (Calico CNI), Kustomize, Traefik (Ingress), Argo CD |
 | Security | Semgrep (SAST), OWASP ZAP (DAST), Trivy, Gitleaks |
 | Load | k6 |
 
