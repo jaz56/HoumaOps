@@ -1,5 +1,5 @@
 .PHONY: up down test seed logs k8s-up k8s-status k8s-down k8s-seed \
-	load chaos semgrep gitleaks images trivy kind-up smoke zap kind-down
+	load chaos demo demo-local gate semgrep gitleaks images trivy kind-up smoke zap kind-down
 
 # Start everything and wait until it is healthy.
 # App: http://localhost:8080
@@ -91,6 +91,18 @@ load:
 # Afterwards, the gate refuses new versions for up to an hour.
 chaos:
 	scripts/chaos.sh
+
+# The live demo, see docs/demo.md. Asks before it resets the data, and makes a backup first.
+# `demo` opens a public tunnel until Ctrl+C. `demo-local` opens nothing and needs no internet.
+demo:
+	scripts/demo.sh
+
+demo-local:
+	scripts/demo.sh local
+
+# Would the gate accept a deployment now? Deploys nothing. Fails if the answer is no.
+gate:
+	scripts/gate.sh
 
 # Security scans. CI runs these same targets, with the same versions.
 # Each scanner is an official image pinned by digest. Reports go to reports/, never committed.

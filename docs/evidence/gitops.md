@@ -100,8 +100,63 @@ Running: ghcr.io/jaz56/houmaops-api:07a82b8
 During the whole problem, the app stayed Healthy on the old version `07a82b8`: when Argo CD cannot read Git, it
 changes nothing.
 
-**What this does not prove.** The refresh was forced by hand after the fix. So this shows that the path from
-GitHub to minikube works, but not yet a fully automatic deployment.
+The refresh was forced by hand after the fix. The next deployment needed no help: see below.
+
+## The first fully automatic deployment, refused then accepted
+
+The merge of step 10, commit `dab049a`, on 31 December 2026. The budget was still burnt by the
+[outage made on purpose](postmortem.md) and its repeated tests. After the merge, nobody touched Argo CD.
+
+| UTC | What happened | Source |
+|---|---|---|
+| 17:17:22 | the pull request is merged | GitHub |
+| 17:20:47 | all checks passed, CI writes the `deploy` branch, `hotfix: false` | commit `090f6a2` |
+| 17:21:25 | Argo CD sees the commit and starts the deployment by itself | history of the Application |
+| 17:21:37 | the gate refuses, and again at 17:23:49, 17:26:01, 17:28:13 and 17:30:25 | log of the controller |
+| 17:32:29 | fifth retry: the gate accepts | log of the gate Job |
+| **17:32:51** | **deployed**: Synced, running `dab049a` | history of the Application |
+| 17:33:34 | Healthy | status of the Application |
+
+### The refusal
+
+Copied as text from the screen of `make k8s-status` at 17:31:31 UTC (18:31:31 in Tunis). There is no screenshot of it.
+The lines are shortened:
+
+```text
+Sync: OutOfSync / Health: Healthy / Retrying attempt #5 at 2026-12-31T17:32:25Z
+Running: houmaops-api and houmaops-web 1d9c2fd
+Prometheus ratio: 0.24772727272727274
+FAIL more than 1% of errors in the last hour: not deployed
+```
+
+The old version stayed Healthy. The history of Prometheus gives exactly the same ratio at 17:30:20, during the fifth
+refusal.
+
+### The success
+
+![Argo CD is Synced on the new version and the gate passed](gate-passed.png)
+
+`gate-passed.png`: the same command after the deployment. Both images are now `dab049a`. Health is `Progressing`
+because the new pods were still starting.
+
+The empty `result` means "not above 1%". Prometheus's history gives a ratio of 0 at 17:32:29: the last errors had
+just left the one-hour window. No traffic was needed.
+
+### Why we call it automatic
+
+- Argo CD recorded `initiatedBy: automated: true` for this deployment, and 5 retries.
+- `automated: true` is not enough: the first deployment has it too, after a refresh forced by hand. So the log of
+  the controller was read from 17:15. It contains only refreshes started by Argo CD itself, on its timer or after a
+  change in the cluster, and none requested by a person.
+- The merge itself is a human decision, on purpose.
+
+### The new version
+
+![Six houses and the HoumaOps cabinet, in Tunisian Arabic](seven-tanks.png)
+
+`seven-tanks.png`: the page after this deployment, in Tunisian Arabic. On the left, the seventh tank is HoumaOps
+itself: 100% of its budget for the last hour, updates allowed. **The outages of the six neighbourhoods are fictional
+demo data**, as the banner says.
 
 ## The database is protected
 

@@ -46,4 +46,17 @@ check "incident recorded" $((before + 1)) "$(count '/api/incidents?houma=ariana'
 check "unknown houma refused" 422 "$(code '/api/incidents?houma=paris')"
 # No Prometheus in this cluster: nginx must start anyway, and only this path may fail.
 check "our own budget: no Prometheus here" 502 "$(code /self)"
-check "metrics not public" 404 "$(code /api/metrics)"
+for path in metrics health docs redoc openapi.json; do
+  check "$path not public" 404 "$(code "/api/$path")"
+done
+
+# The rate limit. The reports are invalid ({}), so the API answers 422 and stores nothing.
+burst() { # how many at once. Prints how many of each status: "40 422"
+  curl -s -m 30 -Z --parallel-immediate --parallel-max "$1" -o /dev/null -w '%{http_code}\n' \
+    -H 'Content-Type: application/json' -d '{}' "$url/api/reports?[1-$1]" | sort | uniq -c | xargs
+}
+sleep 1 # the reports above leave the limit
+check "a class of 40 at once: nobody refused" "40 422" "$(burst 40)"
+flood=$(burst 300)
+check "a flood of 300: some accepted, some 429, nothing else" "422 429" \
+  "$(echo "$flood" | awk '{print $2, $4 $6}')"

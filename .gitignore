@@ -5,3 +5,5 @@ __pycache__/
 node_modules/
 dist/
 reports/
+# Database backups made by scripts/demo.sh
+backups/
