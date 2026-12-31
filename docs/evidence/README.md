@@ -73,3 +73,9 @@ memory measurements.
 
 See [security.md](security.md): what each scan found, what was fixed and what is accepted. One finding is
 kept with its reports [before](security/trivy-web-before.txt) and [after](security/trivy-web-after.txt).
+
+![Verification of the published api image](attestation.png)
+
+`attestation.png`: `gh attestation verify` on the api image published by the merge of step 8, commit
+`a331acd`, on 31 December 2026. The provenance is valid: this image was built by `ci.yml` of this
+repository, on `main`. The lines above are the installation of a newer `gh`.

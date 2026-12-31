@@ -1,0 +1,219 @@
+# HoumaOps
+
+**Your neighbourhood is production.**
+
+HoumaOps monitors water, power and internet in six neighbourhoods (*houmas*) of Tunis, the way SREs
+monitor servers: SLOs, incidents, MTTR and error budgets. The residents are the probes: they report
+"it's out" and "it's back".
+
+![Six houses with a water tank on the roof](docs/evidence/web-wide.png)
+
+*Fictional demo data.* The water level is the error budget left. A leaking tank is an open incident.
+
+## The rules
+
+| | |
+|---|---|
+| An incident opens | when 3 different residents say "down" within 30 minutes |
+| It closes | when 2 different residents say "up" |
+| SLO | 99% over 30 days, so 432 minutes of outage allowed |
+| MTTR | mean duration of the closed incidents |
+
+HoumaOps also has an SLO for itself: 99% of its API requests without a server error, with a
+dashboard and an alert.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    resident([Resident's browser]) --> traefik[Traefik<br/>Kubernetes only]
+    traefik --> web[web<br/>nginx + TypeScript]
+    web -->|/api| api[api<br/>FastAPI, 2 replicas<br/>in Kubernetes]
+    api --> db[(PostgreSQL)]
+    api -.->|traces| jaeger[Jaeger]
+    prometheus[Prometheus] -.->|reads /metrics| api
+    grafana[Grafana] -.-> prometheus
+```
+
+The backend is limited to 150 lines, and CI checks it.
+
+| Folder | Content |
+|---|---|
+| `backend/` | API, SQL, tests |
+| `frontend/` | web app: French and Tunisian Arabic, works offline |
+| `k8s/` | Kustomize manifests, Prometheus and Grafana configuration |
+| `scripts/`, `security/` | smoke test, ZAP rules |
+| `docs/evidence/` | results of real runs |
+
+## Quick start with Docker Compose
+
+You need Linux or WSL, `git`, `make` and Docker with Compose. The first run downloads the images.
+
+```bash
+git clone https://github.com/jaz56/HoumaOps.git
+cd HoumaOps
+make up      # builds, starts, and waits until everything is healthy
+make seed    # loads the fictional incidents
+```
+
+| Page | Address |
+|---|---|
+| App | http://localhost:8080 |
+| API documentation | http://localhost:8000/docs |
+| Grafana | http://localhost:3000 |
+| Prometheus | http://localhost:9090 |
+| Jaeger | http://localhost:16686 |
+
+`make up` creates `.env` from `.env.example` if it is missing. To choose your own password, edit
+`.env` **before** the first `make up`: PostgreSQL reads it only when it creates its volume.
+
+```bash
+make test    # runs the tests against a separate, temporary PostgreSQL
+make down    # stops everything, keeps the data
+```
+
+`make logs` follows the logs (Ctrl+C to leave).
+
+## API examples
+
+With Compose running. In Kubernetes, the API is at `http://localhost:8081/api`.
+
+Define a small function that sends one report from a new resident:
+
+```bash
+report() {
+  curl -s http://localhost:8000/reports -H 'Content-Type: application/json' -d "{
+    \"houma\": \"la-marsa\", \"service\": \"internet\", \"up\": $1,
+    \"reporter\": \"$(cat /proc/sys/kernel/random/uuid)\", \"at\": \"$(date -u +%Y-%m-%dT%H:%M:%S.%6NZ)\"}"
+  echo
+}
+```
+
+Three residents say "down". The third one opens the incident:
+
+```bash
+report false   # {"state":"up"}
+report false   # {"state":"up"}
+report false   # {"state":"down"}
+```
+
+Two residents say "up". The second one closes it:
+
+```bash
+report true    # {"state":"down"}
+report true    # {"state":"up"}
+```
+
+Read the results:
+
+```bash
+curl -s 'http://localhost:8000/incidents?houma=la-marsa'
+curl -s http://localhost:8000/status
+curl -s http://localhost:8000/health
+curl -s http://localhost:8000/metrics | grep houma_
+curl -s 'http://localhost:8000/incidents?houma=paris'   # 422: not a known houma
+```
+
+Every answer has an `X-Trace-Id` header. Search for this id in Jaeger to see the request:
+
+```bash
+curl -s -o /dev/null -D - http://localhost:8000/status | grep -i x-trace-id
+```
+
+## Kubernetes with minikube
+
+You also need `kubectl` and `minikube`, and 4 GB of free memory. The cluster has its own profile,
+`houmaops`, and its own ports, so it can run next to Compose.
+
+```bash
+make k8s-up     # creates the cluster and deploys everything
+make k8s-seed   # loads the fictional incidents
+```
+
+App: http://localhost:8081. Grafana: http://localhost:3001. Prometheus: http://localhost:9091.
+Jaeger: http://localhost:16687.
+
+The first run downloads about 2 GB. If a slow network makes it time out, run it again.
+Use the same `.env` each time: the database keeps the password of its first start.
+
+The app images come from GHCR. Their tags, which are commit SHAs, are in
+`k8s/overlays/local/kustomization.yaml`.
+
+```bash
+make k8s-down   # stops the cluster, keeps the data
+```
+
+### One-time cleanup for a cluster created before step 8
+
+Traefik moved from the `houmaops` namespace to its own, so that it cannot read the database password.
+`kubectl apply` does not delete the old one, which still holds port 30080, and `make k8s-up` stops with:
+
+```text
+The Service "traefik" is invalid: spec.ports[0].nodePort: Invalid value: 30080: provided port is already allocated
+```
+
+Start the cluster, delete the old Traefik once, then deploy again. The data is not touched:
+
+```bash
+minikube start --profile houmaops
+kubectl --context houmaops --namespace houmaops delete --ignore-not-found \
+  deployment/traefik service/traefik ingress/web \
+  serviceaccount/traefik role/traefik rolebinding/traefik
+make k8s-up
+```
+
+A new cluster does not need this.
+
+## Pipeline
+
+GitHub Actions runs on every pull request and on `main`:
+
+```mermaid
+flowchart LR
+    checks[lint, test,<br/>line-limit, frontend] --> dast
+    trivy[trivy<br/>builds both images] --> dast[dast<br/>kind, smoke test, ZAP]
+    dast --> publish[publish<br/>main only]
+    scans[semgrep, gitleaks] --> publish
+```
+
+| Job | Fails when |
+|---|---|
+| `lint`, `frontend` | ruff, Biome or the TypeScript types find an error |
+| `test` | a test fails, against a real PostgreSQL |
+| `line-limit` | the backend has 150 lines or more |
+| `semgrep` | the code has a finding (SAST) |
+| `gitleaks` | a secret is in the git history |
+| `trivy` | an image has a CRITICAL vulnerability that has a fix |
+| `dast` | the app does not work on a temporary kind cluster, or ZAP raises an alert not explained in `security/zap.conf` |
+
+`publish` pushes the images that were scanned and tested, without building them again. It signs where
+each one comes from (provenance) and what it contains (SBOM). To check an image, with a recent `gh`
+(tested with 2.108) that is logged in:
+
+```bash
+gh attestation verify --repo jaz56/HoumaOps \
+  oci://ghcr.io/jaz56/houmaops-api:a331acd05ccc1587562d3b5ad079f2d12c3d027a
+```
+
+The scans also run on your computer, with the same versions:
+
+```bash
+make semgrep
+make gitleaks
+make images   # builds both images, needed by trivy
+make trivy    # the first run downloads a 150 MB database
+```
+
+## Evidence
+
+- [Screenshots](docs/evidence/README.md): logs, traces, dashboards, alert, web app, attestation
+- [Kubernetes](docs/evidence/kubernetes.md): network policy, rollout without failure, memory
+- [Security](docs/evidence/security.md): what the scans found, what was fixed, what is accepted
+
+## Known limits
+
+- The reporter ids can be forged: the quorum limits false reports but does not stop them.
+- No reports does not prove that everything works.
+- The 99% target is our choice, not a commitment from any provider.
+
+No names, phone numbers, exact addresses or IPs are stored.

@@ -3,7 +3,6 @@
 Real scans from 31 December 2026. "Before" is my computer, except ZAP. "Now" is the first CI run of the
 pull request, [run 52947855408](https://github.com/jaz56/HoumaOps/actions/runs/52947855408). Both use the same `make` targets.
 For ZAP, "Before" is that first run and "Now" is the run of the fix, [run 52951031159](https://github.com/jaz56/HoumaOps/actions/runs/52951031159).
-A result that does not exist yet is marked **pending**.
 
 ## What is scanned
 
@@ -145,7 +144,9 @@ systemd, acl, dpkg and perl. One flaw is counted once per package.
 
 On `main`, `publish` pushes the images that Trivy and ZAP checked, without building them again. It signs
 two attestations: the provenance (which commit and workflow made the image) and the SBOM (what it
-contains). **Pending:** this job runs for the first time after the merge. To verify it:
+contains). The first run was the merge of step 8, commit `a331acd`,
+[run 52954036277](https://github.com/jaz56/HoumaOps/actions/runs/52954036277). Both attestations were then
+verified for both images ([screenshot](attestation.png) for the provenance of the api):
 
 ```text
 gh attestation verify oci://ghcr.io/jaz56/houmaops-api:<commit SHA> --repo jaz56/HoumaOps
