@@ -79,18 +79,45 @@ jobs:
           echo "backend/app/*.py: $lines lines (must stay under 150)"
           [ "$lines" -lt 150 ]
 
-  # Only on main, and only once the three checks have passed.
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.15.1" # same as frontend/Dockerfile
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci # exactly the versions of package-lock.json
+      - run: npm run lint
+      - run: npm run build # checks the types first
+
+  # Only on main, and only once the four checks have passed. One run per image.
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [lint, test, line-limit]
+    needs: [lint, test, line-limit, frontend]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # Replaces the default above, for this job only.
     permissions:
       contents: read
       packages: write
+    strategy:
+      matrix:
+        include:
+          - name: houmaops-api
+            folder: backend
+          - name: houmaops-web
+            folder: frontend
     env:
-      IMAGE: ghcr.io/jaz56/houmaops-api:${{ github.sha }} # GHCR refuses uppercase
+      IMAGE: ghcr.io/jaz56/${{ matrix.name }}:${{ github.sha }} # GHCR refuses uppercase
+      FOLDER: ${{ matrix.folder }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,7 +126,7 @@ jobs:
         run: >-
           docker build --tag "$IMAGE"
           --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
-          backend
+          "$FOLDER"
       - name: Log in to GHCR
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }} # temporary, created by GitHub for this job

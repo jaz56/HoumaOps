@@ -1,0 +1,9 @@
+{
+  "name": "HoumaOps",
+  "short_name": "HoumaOps",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#8ccbe8",
+  "theme_color": "#8ccbe8",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
