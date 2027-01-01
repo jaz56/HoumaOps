@@ -276,3 +276,8 @@ make trivy    # the first run downloads a 150 MB database
 - The 99% target is our choice, not a commitment from any provider.
 
 No names, phone numbers, exact addresses or IPs are stored.
+
+## Report and presentation
+
+- [Report](docs/report/main.pdf)
+- [Slides](docs/presentation/HoumaOps-slides.pdf)
