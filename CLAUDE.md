@@ -91,5 +91,5 @@ the Service, and the 503s must be counted in our own SLO.
     k8s/        base/, overlays/ci, overlays/local, monitoring/, argocd/
     load/       k6 scripts
     scripts/    demo.sh, chaos.sh
-    docs/       evidence/, report.md, adr/
+    docs/       evidence/, report/, adr/
     compose.yaml  Makefile  README.md
