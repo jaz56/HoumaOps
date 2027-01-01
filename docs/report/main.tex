@@ -1,0 +1,524 @@
+% HoumaOps report. Build: run `pdflatex main.tex` three times in this folder.
+% Packages (Ubuntu): texlive-latex-base texlive-latex-recommended texlive-pictures lmodern
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage[a4paper,margin=2cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx,xcolor,tikz}
+\usepackage{booktabs,tabularx,array,colortbl}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{float}
+\usetikzlibrary{positioning,fit,arrows.meta,backgrounds,shapes.geometric}
+
+\definecolor{accent}{HTML}{1657A0} % the blue of the web app
+\definecolor{soft}{HTML}{EAF1F8}
+\usepackage[colorlinks,allcolors=accent,pdftitle={HoumaOps, DevOps project report},
+  pdfauthor={Yassmine Gabsi}]{hyperref}
+
+\graphicspath{{../evidence/}{logos/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt}
+\renewcommand{\arraystretch}{1.2}
+\setlength{\aboverulesep}{0pt}\setlength{\belowrulesep}{0pt}
+\captionsetup{font=small,labelfont={bf,color=accent},skip=4pt}
+\captionsetup[table]{position=top}
+\setlength{\textfloatsep}{8pt}\setlength{\intextsep}{7pt}\setlength{\floatsep}{7pt}
+\raggedbottom
+
+% Headings in the accent colour
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}{-9pt plus -2pt}{3pt}{\large\bfseries\color{accent}}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{0pt}{-7pt plus -2pt}{2pt}{\normalsize\bfseries\color{accent}}}
+% The three lists share one page, so they are compact
+\renewcommand{\l@section}{\@dottedtocline{1}{0em}{1.6em}}
+\renewcommand{\l@figure}{\@dottedtocline{1}{0em}{1.8em}}
+\renewcommand{\l@table}{\@dottedtocline{1}{0em}{1.8em}}
+\makeatother
+\setcounter{tocdepth}{1}
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\small\color{accent}HoumaOps}\rhead{\small DevOps Project, 2026--2027}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% A screenshot cropped in its own pixels: \shot{width}{left bottom right top}{file}.
+% \shothi is for the files saved at 120 dpi (1 px = 0.6 bp).
+\newcommand{\shot}[3]{\includegraphics[width=#1,trim=#2,clip]{#3}}
+\newcommand{\shothi}[3]{{\pdfpxdimen=0.6bp\includegraphics[width=#1,trim=#2,clip]{#3}}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\head}[1]{\textbf{#1}}
+\newcommand{\hl}{\rowcolor{soft}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\repo}{https://github.com/jaz56/HoumaOps}
+
+\begin{document}
+
+% ---------------------------------------------------------------- cover
+\begin{titlepage}
+\begin{minipage}[c]{0.4\textwidth}
+  \shot{4.6cm}{0px 82px 0px 82px}{ucar.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.4\textwidth}\raggedleft
+  \includegraphics[width=5.2cm]{enicar.png}
+\end{minipage}
+
+\vspace{1.2cm}
+\begin{center}
+{\Large Université de Carthage}\\[5pt]
+{\Large École Nationale d'Ingénieurs de Carthage (ENICarthage)}
+
+\vspace{1.7cm}
+{\color{accent}\rule{\textwidth}{1.2pt}}\\[22pt]
+{\fontsize{44}{50}\selectfont\bfseries\color{accent}HoumaOps}\\[16pt]
+{\Large Your neighbourhood is production.}\\[22pt]
+{\color{accent}\rule{\textwidth}{1.2pt}}
+
+\vspace{0.9cm}
+{\LARGE DevOps Project}
+
+\vspace{1.3cm}
+\shot{\textwidth}{0px 0px 0px 428px}{self-before.png}\\[3pt]
+{\small The web application. The outages shown are fictional demo data.}
+
+\vfill
+{\large
+\begin{tabular}{@{}r@{\hspace{1em}}l@{}}
+\color{accent}Student & \textbf{Yassmine Gabsi}\\[4pt]
+\color{accent}Class & 3 INFO A\\[4pt]
+\color{accent}Professor & Mr Omar Kammoun\\[4pt]
+\color{accent}Academic year & 2026--2027\\[4pt]
+\color{accent}Source code & \href{\repo}{github.com/jaz56/HoumaOps}
+\end{tabular}}
+\end{center}
+\end{titlepage}
+
+% ---------------------------------------------------------------- lists
+\setcounter{page}{2}
+{\small\setlength{\parskip}{0pt}
+\tableofcontents
+\listoffigures
+\listoftables
+}
+\clearpage
+
+% ---------------------------------------------------------------- body: 2 pages maximum
+\section{Context and goal}
+\href{https://famma-dhaw.com}{Famma Dhaw} is a Tunisian website launched in July 2026, where residents send reports on whether
+their area has electricity. According to Mosaïque FM, it has received more than 200,000 of them~\cite{mosaique}. It inspired this project.
+HoumaOps applies the methods of Site Reliability Engineering (SRE) to six neighbourhoods (\emph{houmas}) of Tunis and
+to three services: water, power and internet. Each one has a service level objective (SLO) of 99\% over 30 days, so an
+\textbf{error budget} of 432 minutes of outage, and a mean time to recovery (MTTR). Three different residents must
+report an outage before an incident opens (Table~\ref{tab:rules}). HoumaOps follows the same rule for itself: when its
+own error budget is spent, it refuses its own deployments. All the outages of neighbourhoods in this report are
+\textbf{fictional demo data}.
+
+\section{Architecture}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize, >={Stealth[length=5pt]}, line width=0.6pt,
+  box/.style={draw=accent,fill=white,rounded corners=2pt,align=center,minimum width=2.35cm,minimum height=0.86cm},
+  key/.style={box,fill=accent,text=white},
+  ext/.style={box,draw=black!55},
+  lab/.style={font=\scriptsize,inner sep=2pt},
+  watch/.style={->,dashed}]
+% application
+\node[ext]  (user) at (0,0)     {Resident's\\browser};
+\node[box]  (trf)  at (3.5,0)   {Traefik\\Ingress};
+\node[box]  (web)  at (6.9,0)   {web\\nginx + TypeScript};
+\node[box]  (api)  at (10.6,0)  {api, 2 replicas\\FastAPI};
+\node[box]  (db)   at (14.1,0)  {PostgreSQL\\volume};
+% observability
+\node[box]  (gra)  at (3.5,-1.85)  {Grafana\\dashboards};
+\node[box]  (pro)  at (6.9,-1.85)  {Prometheus\\metrics, alerts};
+\node[box]  (jae)  at (11.1,-1.85) {Jaeger\\traces};
+% delivery
+\node[key]  (gate) at (6.9,-3.7)   {Gate\\budget left?};
+\node[box]  (argo) at (14.1,-3.7)  {Argo CD};
+\node[ext]  (pr)   at (0,-5.5)     {Merged\\pull request};
+\node[ext]  (ci)   at (3.5,-5.5)   {GitHub Actions\\tests, scans};
+\node[ext]  (reg)  at (8.8,-5.5)   {GHCR\\signed images};
+\node[ext]  (dep)  at (14.1,-5.5)  {\code{deploy} branch\\image versions};
+\begin{scope}[on background layer]
+  \node[draw=black!35,fill=soft,rounded corners=4pt,inner xsep=7pt,inner ysep=9pt,
+        fit=(trf)(db)(gate)(argo)] (k8s) {};
+  \node[draw=accent!60,dashed,fill=white,rounded corners=3pt,inner sep=4pt,fit=(web)(db)] (appbox) {};
+\end{scope}
+\node[lab,anchor=south west,text=black!65] at (k8s.south west) {\textbf{Kubernetes (minikube)}};
+\draw[->] (user)--(trf); \draw[->] (trf)--(web);
+\draw[->] (web)--node[lab,above]{\code{/api}}(api); \draw[->] (api)--node[lab,above]{SQL}(db);
+\draw[->] (web)--node[lab,left,pos=.55]{\code{/self}}(pro);
+\draw[watch] (pro.east)-|node[lab,above,pos=.28]{\code{/metrics}}([xshift=-8mm]api.south);
+\draw[watch] ([xshift=5mm]api.south)--node[lab,right,pos=.6]{spans}(jae.north);
+\draw[watch] (gra)--(pro);
+\draw[->] (gate)--node[lab,left]{our error ratio, last hour}(pro);
+\draw[->] (argo)--node[lab,above]{1. asks before each deployment}(gate);
+\draw[->] (argo)--node[lab,left,align=right,pos=.5]{2. deploys\\if accepted}(argo|-appbox.south);
+\draw[->] (pr)--(ci); \draw[->] (ci)--node[lab,above]{pushes}(reg);
+\draw[->] (ci.south)--++(0,-0.3)-|node[lab,above,pos=.25]{writes the new version}(dep.south);
+\draw[->] (argo)--node[lab,left]{reads}(dep);
+\draw[->] (reg)--node[lab,right]{pulls images}(reg|-k8s.south);
+\end{tikzpicture}
+\caption[Architecture of HoumaOps]{Architecture of HoumaOps. Solid arrows: requests and deployment. Dashed arrows: observability.}
+\label{fig:archi}
+\end{figure}
+
+Figure~\ref{fig:archi} shows the whole system. The web application (Figures~\ref{fig:web} and~\ref{fig:phones}) works in
+French and Tunisian Arabic, and keeps a report on the phone when there is no network. The API handles each report in
+one transaction, with a lock per neighbourhood and service, so two replicas cannot open the same incident twice. If
+the database stops, the data endpoints answer 503, but \code{/health} stays green on purpose: a shared failure must not
+remove every pod, and these errors must count in our own SLO. No name, phone number, exact address or IP is stored.
+
+\section{Tools and way of working}
+I chose FastAPI to stay under the 150-line limit: the backend has 149 lines, and the pipeline fails at 150.
+Table~\ref{tab:tools} lists the tools and versions. The work was split into GitHub issues, done on branches
+and merged through pull requests, checked by the GitHub Actions jobs of Table~\ref{tab:ci}. I built the project with Claude Code, an AI assistant. I chose between its
+options, and I tested and merged every pull request myself. From the Kubernetes step on, I also pushed the work myself.
+
+\section{Observability}
+Every data request to the API gives metrics, one JSON log line and a trace. The log and the trace share the same identifier, so one
+request can be followed from the log to its SQL query (Figures~\ref{fig:log} and~\ref{fig:trace}). Two Grafana
+dashboards show the service itself and the neighbourhoods (Figures~\ref{fig:gservice} and~\ref{fig:gtunis}), and
+Prometheus evaluates the alerts (Figure~\ref{fig:alert}).
+To check that HoumaOps sees its own failures, I stopped the database on purpose under the traffic of 20 simulated
+visitors. The alert fired 1~min~35~s after the first error, and the application recovered 19 seconds after the database
+was restored, without a restart and without losing data (Table~\ref{tab:outage}, Figure~\ref{fig:self}).
+
+\section{Security}
+Every pull request now goes through four scanners: Semgrep for the code, Gitleaks for secrets, Trivy for the images and
+OWASP ZAP for the running API, on a temporary cluster. Table~\ref{tab:scans} gives the results: our two images have no
+CRITICAL vulnerability left, and 54 HIGH without an available fix are accepted and documented. Published images are the
+ones that were scanned, with a signed provenance and a list of their contents (SBOM), which can be verified
+(Figure~\ref{fig:attest}). Containers run as non-root, without capabilities and on a read-only file system.
+
+\section{Kubernetes and GitOps}
+The application runs on minikube with Kustomize manifests. A network policy lets only the API and the schema job reach
+PostgreSQL (Table~\ref{tab:netpol}). Replacing both API pods under traffic gave 0 failures in 5,484 requests
+(Table~\ref{tab:rollout}), and memory limits were checked against a real measurement (Table~\ref{tab:memory}).
+Nobody deploys by hand: after a merge, the pipeline writes the new version to a \code{deploy} branch, which Argo CD
+applies. Before that, a \textbf{gate} asks Prometheus for our error ratio over the last hour. Above 1\%, the new version
+waits and the current one keeps running. A title starting with \code{[hotfix]} skips the gate, because a repair must go
+through. Table~\ref{tab:gate} shows the tests of the gate in both directions.
+
+\section{Difficulties and lessons learned}
+\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\topsep}{0pt}
+\item \textbf{Docker permissions.} Docker refused access until my Ubuntu user joined the \code{docker} group.
+\item \textbf{An abandoned image repository.} The web image came from an nginx repository that is no longer updated: 4
+CRITICAL vulnerabilities, all with a fix. With the new repository: 0.
+\item \textbf{Scanners complete each other.} ZAP found a missing \code{X-Content-Type-Options} header that Semgrep did
+not report.
+\item \textbf{A false positive needs a precise exception.} Gitleaks blocked my pull request on a public commit SHA. I
+ignored only that exact line, and the rule stays active.
+\item \textbf{Measure before explaining.} The smaller image came from the slim base, not from the multi-stage build
+(Table~\ref{tab:size}).
+\item \textbf{DNS inside the cluster.} Argo CD could not resolve \code{github.com}. Public DNS servers in Docker Desktop
+fixed it. Meanwhile, the application stayed online on the old version.
+\item \textbf{The gate works on real deployments.} Two different ones were refused while the budget was spent. The first
+was then deployed by itself when the budget recovered (Table~\ref{tab:auto}, Figures~\ref{fig:passed}
+and~\ref{fig:seven}). Figure~\ref{fig:refused} shows the refusal of the second, later one.
+\item \textbf{Going public changes the view.} Preparing the public demo showed that the API documentation was exposed.
+It is now closed (Table~\ref{tab:public}, Figure~\ref{fig:leak}).
+\end{itemize}
+
+\section{Limits}
+Reporter identifiers can be forged: the quorum limits false reports but does not stop them. No report does not prove that
+everything works. The 99\% target is my choice, not a commitment from a provider. Alerts are visible only in
+Prometheus: nobody receives a message. There is one PostgreSQL replica, on one computer. The gate looks at past errors: it
+cannot tell whether the new version is good, and it can block for up to an hour after a recovery.
+
+{\small\setlength{\parskip}{0pt}
+\renewcommand{\refname}{\normalsize Reference}
+\begin{thebibliography}{1}\raggedright\setlength{\itemsep}{0pt}
+\bibitem{mosaique} Mosaïque FM, ``Famma-dhaw : Plus de 200 000 signalements de coupures d'électricité'', 23 July 2026.
+\href{https://www.mosaiquefm.net/fr/national-tunisie/1524892/famma-dhaw-plus-de-200-000-signalements-de-coupures-d-electricite}{mosaiquefm.net/fr/national-tunisie/1524892}
+\end{thebibliography}}
+\clearpage
+
+% ---------------------------------------------------------------- appendices
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+
+\section{Web application and rules}
+Unless stated otherwise, the results in these appendices come from real runs between 26 and 31 December 2026, kept in
+\href{\repo/tree/main/docs/evidence}{\code{docs/evidence}}. Screenshots are cropped to stay readable. On every screenshot
+of the application, the outages are \textbf{fictional demo data} or test reports.
+
+\begin{figure}[H]\centering
+\shot{\textwidth}{0px 0px 0px 0px}{web-detail.png}
+\caption[Web application, detail of Ariana (fictional data)]{The web application with the detail of Ariana open. The
+water level is the error budget left. The leaking tank is an open incident, made with three test reports. Fictional data.}
+\label{fig:web}
+\end{figure}
+
+\begin{figure}[H]
+\begin{minipage}[t]{0.57\textwidth}\vspace{0pt}
+\centering
+\includegraphics[width=0.485\linewidth]{web-report.png}\hfill
+\includegraphics[width=0.485\linewidth]{web-offline.png}
+\caption[Phone: report sent, and report kept offline (fictional data)]{Phone size. Left: a report was sent, with its trace
+identifier. Right: without network, the page shows the last known data and keeps the report. Fictional data.}
+\label{fig:phones}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.40\textwidth}\vspace{0pt}
+\captionof{table}{Domain rules}\label{tab:rules}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{1.75cm}Y}
+\toprule
+\hl\head{Subject} & \head{Rule}\\\midrule
+Report & neighbourhood, service, up or down, random identifier, time\\
+Time & at most 24 h old, at most 2 min in the future\\
+Opening & 3 different reporters say ``down'' within 30 min\\
+Closing & 2 different reporters say ``up''\\
+SLO & 99\% over 30 days\\
+Budget & 432 min of outage\\
+MTTR & mean duration of closed incidents\\
+Our own SLO & 99\% of API requests without a server error\\
+Other value & refused (422)\\
+\bottomrule
+\end{tabularx}
+\end{minipage}
+\end{figure}
+
+\section{Tools and pipeline}
+\begin{table}[H]\small
+\caption{Tools and versions}\label{tab:tools}
+\begin{tabularx}{\textwidth}{p{2.6cm}p{6.6cm}Y}
+\toprule
+\hl\head{Part} & \head{Tool} & \head{Role}\\\midrule
+Backend & Python 3.14, FastAPI, psycopg 3 & API, parameterised SQL without ORM\\
+Database & PostgreSQL 18.7 & reports and incidents\\
+Frontend & TypeScript, Vite, unprivileged nginx 1.30.9 & web application and reverse proxy\\
+Observability & Prometheus 3.17, Grafana 13.4, Jaeger 2.23, OpenTelemetry & metrics, dashboards, traces\\
+Kubernetes & minikube, Calico, Kustomize, Traefik 3.8.3 & cluster, network policy, manifests, Ingress\\
+Delivery & GitHub Actions, GHCR, Argo CD 3.6.7 & pipeline, image registry, GitOps\\
+Security & Semgrep 1.190, Gitleaks 8.30.1, Trivy 0.77, ZAP 2.17.1 & code, secrets, images, running API\\
+Load and demo & k6 2.4, cloudflared & simulated visitors, temporary public address\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]\small
+\caption{Jobs of the GitHub Actions pipeline}\label{tab:ci}
+\begin{tabularx}{\textwidth}{p{3.3cm}Y}
+\toprule
+\hl\head{Job} & \head{What it does}\\\midrule
+\code{lint}, \code{frontend} & fails if ruff, Biome or the TypeScript types find an error\\
+\code{test} & fails if one of the tests fails, against a real PostgreSQL\\
+\code{line-limit} & fails if the backend has 150 lines or more\\
+\code{semgrep}, \code{gitleaks} & fail if the code has a finding, or if a secret is in the Git history\\
+\code{trivy} & fails if an image has a CRITICAL vulnerability that has a fix\\
+\code{dast} & fails if the app breaks on a temporary kind cluster, or on an unexplained ZAP alert\\
+\midrule
+\code{publish} (main only) & pushes the scanned images and signs them, only after all the checks have passed\\
+\code{deploy} (main only) & writes the new version to the \code{deploy} branch, after \code{publish}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]\small\centering
+\caption[Size of the API image]{Size of the API image, with the same dependencies
+(measured in \href{\repo/pull/16}{pull request 16})}\label{tab:size}
+\begin{tabular}{lrr}
+\toprule
+\hl\head{Build} & \head{Compressed} & \head{On disk}\\\midrule
+Single stage, full Python image & 442 MB & 1.7 GB\\
+Single stage, slim base & 68.7 MB & 262 MB\\
+Single stage, slim base, no pip cache & 58.3 MB & 239 MB\\
+Multi-stage, slim base (kept: test tools stay out of the image) & 58.7 MB & 244 MB\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Observability}
+\begin{figure}[H]\centering
+\includegraphics[width=0.86\textwidth]{log.png}
+\caption[One request: response header and JSON log]{One \code{GET /status} request: the response header and the JSON log
+line carry the same trace identifier.}\label{fig:log}
+\end{figure}
+\begin{figure}[H]\centering
+\shothi{\textwidth}{0px 490px 400px 118px}{trace.png}
+\caption[The same request in Jaeger]{The same request in Jaeger (trace \code{3b10cd4}): 3.8 ms in total, of which
+1.3 ms for the SQL \code{SELECT}.}\label{fig:trace}
+\end{figure}
+\begin{figure}[H]\centering
+\shot{0.9\textwidth}{418px 122px 98px 188px}{grafana-service.png}
+\caption[Grafana: HoumaOps measured by its own rules]{Grafana, the service itself, with test traffic. The dashed line is
+the 1\% error limit of our SLO.}\label{fig:gservice}
+\end{figure}
+\begin{figure}[H]\centering
+\shothi{0.9\textwidth}{418px 16px 98px 190px}{grafana-tunis.png}
+\caption[Grafana: error budget by neighbourhood (fictional data)]{Grafana, error budget left for each neighbourhood and
+service. Fictional demo data.}\label{fig:gtunis}
+\end{figure}
+\begin{figure}[H]\centering
+\shothi{\textwidth}{18px 20px 34px 395px}{alert.png}
+\caption[Prometheus: firing alert (fictional data)]{Prometheus: \code{HoumaBudgetLow} fires because the water of Charguia
+has no budget left. The alert is real, the outage is fictional demo data.}\label{fig:alert}
+\end{figure}
+
+\section{Outage made on purpose}
+\begin{table}[H]\small
+\caption{Timeline of the database outage, 31 December 2026}\label{tab:outage}
+\begin{tabularx}{\textwidth}{p{1.7cm}p{2.3cm}Y}
+\toprule
+\hl\head{UTC} & \head{Since failure} & \head{Event}\\\midrule
+16:23:36 & & PostgreSQL scaled to 0, under the traffic of 20 simulated visitors\\
+16:23:39 & 0 & \textbf{failure}: first 503\\
+16:23:59 & 20 s & more than 1\% of errors in the last hour: our own budget is empty\\
+16:24:10 & 31 s & the gate, run alone, refuses a deployment (18\% of errors)\\
+16:24:15 & 36 s & \textbf{detection}: the alert is pending\\
+16:25:14 & 1 min 35 s & \textbf{alert}: firing\\
+16:25:16 & 1 min 37 s & PostgreSQL scaled back to 1\\
+16:25:35 & 1 min 56 s & \textbf{recovery}: first of 10 good answers in a row\\
+\bottomrule
+\end{tabularx}
+\end{table}
+On the whole run, 665 of 974 API requests failed (68.27\%). The same traffic without an outage gave 0 failures in
+480 requests.
+
+\begin{figure}[H]\centering
+\shot{\textwidth}{0px 0px 0px 428px}{self-before.png}\\[4pt]
+\shot{\textwidth}{0px 0px 0px 428px}{self-during.png}
+\caption[Our own tank before and during the outage (fictional data)]{Before (top) and during (bottom) the outage. On the
+right, the tank of HoumaOps itself goes from 100\% to 0\% and deployments are blocked (``bloqués''). The outage of HoumaOps
+is real and made on purpose. Those of the neighbourhoods are fictional.}\label{fig:self}
+\end{figure}
+
+\section{Security}
+\begin{table}[H]\small
+\caption{Results of the security scans}\label{tab:scans}
+\begin{tabularx}{\textwidth}{p{2.9cm}p{3.7cm}p{3.7cm}Y}
+\toprule
+\hl\head{Tool} & \head{Before} & \head{After} & \head{Decision}\\\midrule
+Gitleaks & 0 secrets & 0 secrets & 1 later false positive, ignored\\
+Semgrep & 1 finding & 0 & fixed: test stage ran as root\\
+Trivy, web image & 4 CRITICAL, 18 HIGH & 0 & fixed: new repository, updates\\
+Trivy, API image & 0 CRITICAL, 55 HIGH & 0 CRITICAL, 54 HIGH & 1 fixed, 54 accepted (no fix)\\
+OWASP ZAP & 1 warning, 113 passed & 0 warnings, 114 passed & fixed: header added\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\begin{figure}[H]\centering
+\shothi{0.68\textwidth}{0px 8px 830px 385px}{attestation.png}
+\caption[Verification of the published API image]{Verification of the published API image (commit \code{a331acd}): it was
+built by \code{ci.yml} of this repository, on \code{main}.}\label{fig:attest}
+\end{figure}
+
+\section{Kubernetes}
+\begin{table}[H]\small
+\caption{Network policy: who can reach PostgreSQL}\label{tab:netpol}
+\begin{tabularx}{\textwidth}{p{4.2cm}p{4.2cm}Y}
+\toprule
+\hl\head{From} & \head{Policy} & \head{Result}\\\midrule
+web pod & active & blocked: \code{Operation timed out}\\
+API pod & active & \code{connected}\\
+web pod & deleted for the test & \code{open}: so the policy is what blocks\\
+web pod & restored & blocked again\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]\small
+\begin{minipage}[t]{0.46\textwidth}
+\caption[Requests during an API rollout]{Requests during an API rollout (one run, slowest request 0.30 s)}\label{tab:rollout}
+\begin{tabularx}{\linewidth}{Ycr}
+\toprule
+\hl\head{Request} & \head{Answer} & \head{Count}\\\midrule
+\code{GET /} & 200 & 1,656\\
+\code{GET /api/status} & 200 & 2,193\\
+\code{POST /api/reports} & 201 & 1,635\\\midrule
+\textbf{Total} & \textbf{0 failures} & \textbf{5,484}\\
+\bottomrule
+\end{tabularx}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.50\textwidth}
+\caption[Memory of the pods after the load test]{Memory of the pods just after the load test}\label{tab:memory}
+\begin{tabularx}{\linewidth}{Yrrr}
+\toprule
+\hl\head{Pod} & \head{Measured} & \head{Request} & \head{Limit}\\\midrule
+api (each) & 73 MB & 128 Mi & 256 Mi\\
+web & 16 MB & 32 Mi & 64 Mi\\
+postgres & 70 MB & 128 Mi & 512 Mi\\
+traefik & 116 MB & 128 Mi & 256 Mi\\
+prometheus & 99 MB & 128 Mi & 512 Mi\\
+grafana & 271 MB & 256 Mi & 512 Mi\\
+jaeger & 103 MB & 128 Mi & 512 Mi\\
+\bottomrule
+\end{tabularx}
+\end{minipage}
+\end{table}
+
+\section{GitOps and the error-budget gate}
+\begin{table}[H]\small
+\caption{Tests of the gate}\label{tab:gate}
+\begin{tabularx}{\textwidth}{p{6.1cm}p{3.5cm}p{1.3cm}Y}
+\toprule
+\hl\head{Test} & \head{Our error ratio} & \head{Gate} & \head{Result}\\\midrule
+Healthy service & 0 in 8,322 requests & PASS & deployed\\
+Budget spent & 9.9\% & FAIL & old version kept online\\
+Same version, title starts with \code{[hotfix]} & 7.6\%, not checked & PASS & deployed\\
+Normal change, budget still spent & 7.6\% & FAIL & waited\\
+Same change, after healthy traffic & under 1\% & PASS & deployed by itself\\
+Prometheus stopped & unknown & FAIL & not deployed\\
+Prometheus just started, empty & no data & PASS & gate run alone\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]\small
+\caption[First fully automatic deployment: refused, then accepted]{First fully automatic deployment (commit \code{dab049a},
+31 December 2026): refused, then accepted}\label{tab:auto}
+\begin{tabularx}{\textwidth}{p{1.7cm}Y}
+\toprule
+\hl\head{UTC} & \head{Event}\\\midrule
+17:17:22 & I merge the pull request. Nobody touches Argo CD after that\\
+17:20:47 & all checks passed, the pipeline writes the \code{deploy} branch\\
+17:21:25 & Argo CD sees the new version and starts\\
+17:21:37 & the gate refuses, then again at 17:23:49, 17:26:01, 17:28:13 and 17:30:25 (24.8\% of errors)\\
+17:32:29 & the errors of the outage have left the one-hour window: the gate accepts\\
+17:32:51 & \textbf{deployed}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{gate-refused.png}
+\caption[A real deployment refused by the gate]{Another, later deployment than the one of Table~\ref{tab:auto}, refused by the gate at 19:10 UTC: 41.7\% of errors in
+the last hour. The old version stays \code{Healthy}. \code{step11} is the local image used to prepare the demo.}\label{fig:refused}
+\end{figure}
+\begin{figure}[H]\centering
+\shothi{0.84\textwidth}{0px 48px 60px 48px}{gate-passed.png}
+\caption[A real deployment accepted by the gate]{The deployment of Table~\ref{tab:auto}, accepted. The empty result
+means ``not above 1\%''. \code{Progressing}: the new pods were still starting.}\label{fig:passed}
+\end{figure}
+\begin{figure}[H]\centering
+\shothi{\textwidth}{0px 14px 0px 480px}{seven-tanks.png}
+\caption[The version deployed by Argo CD, in Tunisian Arabic (fictional data)]{The page after this deployment, in
+Tunisian Arabic. On the left, HoumaOps itself: 100\% of its budget, updates allowed. Fictional data for the
+neighbourhoods.}\label{fig:seven}
+\end{figure}
+
+\section{Public demo}
+\begin{table}[H]\small
+\caption{What the temporary public address shows}\label{tab:public}
+\begin{tabularx}{\textwidth}{Yp{6.2cm}}
+\toprule
+\hl\head{Request} & \head{Answer}\\\midrule
+Page, \code{/self}, \code{/api/status}, \code{/api/incidents} & 200\\
+API documentation: \code{/api/docs}, \code{/api/openapi.json} & 404 (200 before the fix)\\
+\code{/api/health} & 404 (200 before the fix)\\
+\code{/api/metrics}, Grafana, Prometheus, Jaeger & 404\\
+300 reports at the same time & 120 reach the API, 180 refused (429)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\begin{figure}[H]\centering
+\shot{\textwidth}{0px 0px 0px 428px}{demo-leak.png}
+\caption[Rehearsal: an incident opens in Charguia (fictional data)]{Rehearsal of the demo: three reports sent by automated
+browsers open a water incident in Charguia. Fictional data.}\label{fig:leak}
+\end{figure}
+
+\end{document}

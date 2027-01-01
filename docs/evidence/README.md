@@ -69,6 +69,14 @@ the report waits on the phone.
 See [kubernetes.md](kubernetes.md): the network policy proof, the rollout without failure, and the
 memory measurements.
 
+## Deployment refused by the gate (step 11)
+
+![The gate refuses a new version](gate-refused.png)
+
+`gate-refused.png`: `make k8s-status` on 31 December 2026, at 19:10 UTC. The gate refuses a new version because 41.7% of
+the requests of the last hour failed. The old version stays Healthy. `houmaops-web:step11` is the local image used to
+prepare the demo. This is not the deployment described in [gitops.md](gitops.md), which came earlier.
+
 ## Security (step 8)
 
 See [security.md](security.md): what each scan found, what was fixed and what is accepted. One finding is
