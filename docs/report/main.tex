@@ -4,7 +4,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage[english]{babel}
-\usepackage[a4paper,margin=2cm,headheight=14pt]{geometry}
+\usepackage[a4paper,margin=2cm,bottom=1.8cm,headheight=14pt,footskip=24pt]{geometry}
 \usepackage{microtype}
 \usepackage{graphicx,xcolor,tikz}
 \usepackage{booktabs,tabularx,array,colortbl}
@@ -105,6 +105,8 @@
 \clearpage
 
 % ---------------------------------------------------------------- body: 2 pages maximum
+% A little more air in the body only: the appendices keep the normal spacing
+\linespread{1.07}\selectfont\setlength{\parskip}{5pt plus 1pt}
 \section{Context and goal}
 \href{https://famma-dhaw.com}{Famma Dhaw} is a Tunisian website launched in July 2026, where residents send reports on whether
 their area has electricity. According to Mosaïque FM, it has received more than 200,000 of them~\cite{mosaique}. It inspired this project.
@@ -112,7 +114,7 @@ HoumaOps applies the methods of Site Reliability Engineering (SRE) to six neighb
 to three services: water, power and internet. Each one has a service level objective (SLO) of 99\% over 30 days, so an
 \textbf{error budget} of 432 minutes of outage, and a mean time to recovery (MTTR). Three different residents must
 report an outage before an incident opens (Table~\ref{tab:rules}). HoumaOps follows the same rule for itself: when its
-own error budget is spent, it refuses its own deployments. All the outages of neighbourhoods in this report are
+own error budget is spent, it refuses its own deployments. All the neighbourhood outages in this report are
 \textbf{fictional demo data}.
 
 \section{Architecture}
@@ -203,7 +205,7 @@ waits and the current one keeps running. A title starting with \code{[hotfix]} s
 through. Table~\ref{tab:gate} shows the tests of the gate in both directions.
 
 \section{Difficulties and lessons learned}
-\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\topsep}{0pt}
+\begin{itemize}\setlength{\itemsep}{2.5pt}\setlength{\parskip}{0pt}\setlength{\topsep}{0pt}
 \item \textbf{Docker permissions.} Docker refused access until my Ubuntu user joined the \code{docker} group.
 \item \textbf{An abandoned image repository.} The web image came from an nginx repository that is no longer updated: 4
 CRITICAL vulnerabilities, all with a fix. With the new repository: 0.
@@ -238,6 +240,7 @@ cannot tell whether the new version is good, and it can block for up to an hour 
 
 % ---------------------------------------------------------------- appendices
 \appendix
+\linespread{1}\selectfont\setlength{\parskip}{4pt plus 1pt}
 \renewcommand{\thesection}{\Alph{section}}
 
 \section{Web application and rules}
