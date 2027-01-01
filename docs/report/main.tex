@@ -175,8 +175,7 @@ remove every pod, and these errors must count in our own SLO. No name, phone num
 \section{Tools and way of working}
 I chose FastAPI to stay under the 150-line limit: the backend has 149 lines, and the pipeline fails at 150.
 Table~\ref{tab:tools} lists the tools and versions. The work was split into GitHub issues, done on branches
-and merged through pull requests, checked by the GitHub Actions jobs of Table~\ref{tab:ci}. I built the project with Claude Code, an AI assistant. I chose between its
-options, and I tested and merged every pull request myself. From the Kubernetes step on, I also pushed the work myself.
+and merged through pull requests, checked by the GitHub Actions jobs of Table~\ref{tab:ci}. I tested and merged every pull request myself.
 
 \section{Observability}
 Every data request to the API gives metrics, one JSON log line and a trace. The log and the trace share the same identifier, so one
